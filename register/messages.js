@@ -41,6 +41,9 @@ signout-button: Sign out
 status-approved: {name} can open your Will Card. Thank you, your part is done. Please let them know:
 status-waiting: {name} hasn’t answered the four questions yet.
 status-not-sent: Copy this and send it to {name}, by text, WhatsApp or email.
+status-found: {name} was invited from another device, and has answered the four questions. If you’ve approved them there, there’s nothing more to do. If not, approve them to finish. Once approved, they can always open your card, and you can’t replace them.
+name-label: Who is this?
+name-button: Save the name
 approve-button: Approve {name}
 hide-message-button: Hide the message
 show-message-button: Show the message again

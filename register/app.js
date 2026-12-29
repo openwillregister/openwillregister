@@ -54,7 +54,12 @@ const KEEP = 'will2-' + self.LABEL, load = none => { try { return JSON.parse(loc
 let chain = [], replies = [], missed = 0, offline = false, mine = load({ wrote: [], creators: {} }), me = null, rec = null, queue = null;
 const saveMine = () => { try { localStorage.setItem(KEEP, JSON.stringify(mine)) } catch (e) {} }, idOf = body => b64(body.slice(0, 24)), mineNow = () => mine.creators[me], openers = () => mineNow()?.openers || [];
 // me is the creator who is using the page now, and rec is their open card. Both are gone when the page closes. Two people can share a device.
-const creator = cs => { mine.creators[cs[0]] ||= { codes: cs, next: 0, openers: [], card: null }; return cs[0] };
+const creator = cs => { if (!mine.creators[cs[0]]) { mine.creators[cs[0]] = { codes: cs, next: 0, openers: [], card: null }; saveMine() } return cs[0] };
+// Another tab may have changed the list since this one read it, so its changes are taken in before anything here is saved over them.
+function takeIn(s = load()) { if (!s) return; mine.wrote = [...new Set([...s.wrote, ...mine.wrote])];
+  for (const [id, c] of Object.entries(s.creators)) { const m = mine.creators[id]; if (!m) { mine.creators[id] = c; continue }
+    const had = new Map(m.openers.map(p => [p.code, p])); Object.assign(m, c, { openers: c.openers.map(p => { const o = had.get(p.code); if (!o) return p; for (const k of Object.keys(o)) if (!(k in p)) delete o[k]; return Object.assign(o, p) }) }) } }
+addEventListener('storage', e => { if (e.key !== KEEP && e.key !== null) return; if (e.newValue) takeIn(); else { mine = { wrote: [], creators: {} }; me = rec = queue = null } if (!busyNow) { badge(); if (!$('invite').hidden) drawInvite() } });
 const plain = () => chain.map(({ body }) => ({ body })), names = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a.at(-1);
 
 /* the real blockchain. Every entry is read, and any without a valid stamp is ignored. */
@@ -193,16 +198,22 @@ $('goinvite').onclick = () => { hash('#invite'); go('invite') };
 /* Invite openers */
 $('gocreate').onclick = () => { $('t-create').click(); top_() };
 const saw = p => p.fresh.length ? 'answered' : p.pads.length ? 'approved' : 'waiting';
-// Looks for replies to every invitation sent from this device. The blockchain's services aren't told which entries matched.
-async function answered() { const ps = Object.values(mine.creators).flatMap(c => c.openers); if (!ps.length) return badge(); const got = await run('replies', { codes: ps.map(p => unurl(p.code)), bodies: replies.map(e => e.body) });
-  const was = JSON.stringify(ps); ps.forEach((p, i) => { p.fresh = [...new Set(got[i].map(b64))].filter(x => !p.pads.includes(x) && !p.ignored?.includes(x)) }); saveMine(); badge(); if (was !== JSON.stringify(ps) && !$('invite').hidden && !busyNow) drawInvite() }
+// Looks for replies to all of a creator's invitations, including any sent from another device. The blockchain's services aren't told which entries matched.
+// Names stay on the device where they were typed, so somebody invited from another one gets a number until the creator types a name.
+const heard = {}; // for each creator: how many replies have been tried, and what each code opened
+async function answered() {
+  for (const [id, m] of Object.entries(mine.creators)) { const h = heard[id] ||= { n: 0, got: m.codes.map(() => []) }, from = h.n, some = replies.slice(from); if (!some.length) continue; h.n = replies.length;
+    (await run('replies', { codes: m.codes.map(unurl), bodies: some.map(e => e.body) })).forEach((r, i) => h.got[i].push(...r.map(b64))) }
+  takeIn(); for (const [id, m] of Object.entries(mine.creators)) m.codes.forEach((code, i) => { const pads = [...new Set(heard[id]?.got[i])]; let p = m.openers.find(p => p.code === code);
+    if (!p && pads.length && !m.dropped?.includes(code)) { if (!m.next && !m.openers.some(p => !p.found)) m.down = true; let k = m.openers.length + 1; while (m.openers.some(p => p.name === `Opener ${k}`)) k++; m.openers.push(p = { name: `Opener ${k}`, code, sent: true, pads: [], fresh: [], found: true }) }
+    if (p) p.fresh = pads.filter(x => !p.pads.includes(x) && !p.ignored?.includes(x)) });
+  saveMine(); badge(); if (!$('invite').hidden && !busyNow && drawn !== JSON.stringify(openers())) drawInvite() }
+// Two devices can hand out invitations for the same card. The one that made the card starts from the first code and any other from the last, so that two people don't get the same one.
+function nextCode(m) { const free = i => !m.openers.some(p => p.code === m.codes[i]) && !m.dropped?.includes(m.codes[i]) && !heard[me]?.got[i].length, all = m.codes.map((_, i) => i);
+  const i = m.down ? all.reverse().find(free) : all.find(i => i >= m.next && free(i)) ?? all.find(free); if (i === undefined) return; if (!m.down) m.next = Math.max(m.next, i + 1); return m.codes[i] }
 const badge = () => { const n = (rec ? openers() : Object.values(mine.creators).flatMap(c => c.openers)).filter(p => saw(p) === 'answered').length; $('t-invite').innerHTML = 'Invite openers' + (n ? ` <span class="count">${n} to approve</span>` : '') };
 // Signing in: the creator's four answers open their newest card and make their invitation codes again. Nothing is checked by a server.
-// On another device, the openers who have answered are found again on the blockchain. Their names aren't there, so they're numbered.
-async function signIn(card, entry) { me = creator(codes); rec = card; const m = mineNow(); m.card = entry;
-  if (!m.openers.length && !m.next) { const got = await run('replies', { codes: m.codes.map(unurl), bodies: replies.map(e => e.body) }), at = got.flatMap((r, i) => r.length ? [i] : []);
-    m.openers = at.slice(-LIMIT).map((i, k) => ({ name: `Opener ${k + 1}`, code: m.codes[i], sent: true, pads: [], fresh: [], found: true })); m.next = at.length ? at.at(-1) + 1 + LIMIT : 0 } // skips codes that may have been sent from the other device
-  await answered() }
+async function signIn(card, entry) { const known = !!mine.creators[codes[0]]; me = creator(codes); rec = card; const m = mineNow(); m.card = entry; if (!known) m.down = true; saveMine(); await answered() }
 $('signin').onclick = () => { if (fail(bad('o'))) return; guard(async () => { busy('Reading the blockchain…'); await refresh(); if (offline) throw Error('We couldn’t reach the blockchain. Try again when you’re connected.');
   busy(BAKING); const c = own(await find(vals('o')))[0]; if (!c) throw Error('Those answers don’t open a Will Card. Check each one. If you made your card in the last few minutes, wait a little and try again.');
   await signIn(c.card, c.id); clear('o') }).then(() => rec && go('invite')) };
@@ -212,32 +223,36 @@ function next(p) { const name = p.name, s = saw(p);
   if (s === 'approved') return T('status-approved', '{name} can open your Will Card. Thank you, your part is done. Please let them know:', { name });
   if (s === 'waiting') return p.sent ? T('status-waiting', '{name} hasn’t answered the four questions yet.', { name }) : T('status-not-sent', 'Copy this and send it to {name}, by text, WhatsApp or email.', { name });
   if (p.pads.length) return `${name}’s link has been answered again, with different answers. Approve only if that was ${name}.`;
-  if (p.found) return `${name} has answered the four questions. If you’ve approved them on another device, there’s nothing more to do.`;
+  if (isFull()) return `You already have four openers, so you can’t approve ${name}.`;
+  if (p.found) return T('status-found', '{name} was invited from another device, and has answered the four questions. If you’ve approved them there, there’s nothing more to do. If not, approve them to finish. Once approved, they can always open your card, and you can’t replace them.', { name });
   return p.fresh.length > 1 ? `${name}’s link has been answered more than once, with different answers. Approve only if that was ${name}.` : `${name} has answered the four questions. Approve them to finish. Once approved, they can always open your card, and you can’t replace them.` }
-let copied = null; // the opener whose message was copied last
-function drawInvite() {
+let copied = null, drawn = ''; // the opener whose message was copied last, and the list as it was last shown
+const isFull = () => openers().filter(p => p.pads.length).length >= LIMIT;
+function drawInvite() { const half = all('[data-name]', $('people')).map(x => ({ code: x.dataset.name, v: x.value, on: x === document.activeElement })); drawn = JSON.stringify(openers());
   $('gate').hidden = !!rec; $('list').hidden = !rec; if (!rec) return settle();
   $('steps3').hidden = openers().some(p => p.sent); $('mycardwhen').textContent = `Your Will Card, made ${made(rec)}`; $('mycard').textContent = words(rec);
   const ps = openers(), n = ps.filter(p => p.pads.length).length, full = ps.length >= LIMIT;
   $('status').textContent = n === 0 ? 'Only you can open your Will Card so far. It needs at least one opener.' : `You and ${n === 1 ? 'one other person' : n + ' other people'} can open your Will Card.`;
   $('people').innerHTML = ps.map((p, i) => { const b = (what, t, c = 'mini') => `<button class="${c}" data-do="${what}" data-i="${i}">${esc(t)}</button>`, s = saw(p);
-    return `<div class="who"><div class="row head"><h3>${esc(p.name)}</h3><b class="tag ${TURN[s][0]}">${p.sent || s !== 'waiting' ? TURN[s][1] : 'Not sent yet'}</b></div>` + (p.stop ? `<p>${esc(p.name)}’s link will stop working.</p><div class="row"><button data-do="drop" data-i="${i}">Cancel the invitation</button>${b('keep', 'Keep it')}</div>`
-      : `<p>${esc(next(p))}</p><div id="sh${i}"></div>` + `<div class="row">${s === 'answered' ? b('approve', T('approve-button', 'Approve {name}', { name: p.name }), '') : ''}${s === 'answered' && p.pads.length ? b('ignore', 'That wasn’t them') : ''}${p.sent && s === 'waiting' ? b('link', p.open ? T('hide-message-button', 'Hide the message') : T('show-message-button', 'Show the message again')) : ''}${p.pads.length || p.found ? '' : b('stop', T('cancel-button', 'Cancel this invitation'))}</div>`) + '</div>' }).join('');
+    return `<div class="who"><div class="row head"><h3>${esc(p.name)}</h3><b class="tag ${TURN[s][0]}">${p.sent || s !== 'waiting' ? TURN[s][1] : 'Not sent yet'}</b></div>` + (p.stop ? `<p>${p.found ? `This takes ${esc(p.name)} off your list. If you’ve approved them on another device, they can still open your card.` : `${esc(p.name)}’s link will stop working.`}</p><div class="row"><button data-do="drop" data-i="${i}">${p.found ? 'Take them off' : 'Cancel the invitation'}</button>${b('keep', 'Keep it')}</div>`
+      : `<p>${esc(next(p))}</p>${p.found && !p.named ? `<label>${H('name-label', 'Who is this?')}<input data-name="${p.code}" maxlength="30" autocomplete="off" placeholder="What you call them"></label><div class="row">${b('name', T('name-button', 'Save the name'))}</div>` : ''}<div id="sh${i}"></div>` + `<div class="row">${s === 'answered' && (p.pads.length || !isFull()) ? b('approve', T('approve-button', 'Approve {name}', { name: p.name }), '') : ''}${s === 'answered' && p.pads.length ? b('ignore', 'That wasn’t them') : ''}${p.sent && s === 'waiting' ? b('link', p.open ? T('hide-message-button', 'Hide the message') : T('show-message-button', 'Show the message again')) : ''}${p.pads.length ? '' : b('stop', p.found ? 'Take them off this list' : T('cancel-button', 'Cancel this invitation'))}</div>`) + '</div>' }).join('');
   ps.forEach((p, i) => { const s = saw(p); if (p.stop || s === 'answered' || (s === 'waiting' && p.sent && !p.open)) return;
     copyBox($('sh' + i), s === 'waiting' ? ASK : TRY, here_() + (s === 'waiting' ? '#ask=' + p.code : '#unlock'), { copied: copied === p.code + s, extra: s === 'waiting' ? `<p class="note">This link is only for ${esc(p.name)}. It can’t open your card.</p>` : '',
       onCopy: () => { copied = p.code + s; if (s === 'waiting' && !p.sent) { p.sent = p.open = true; redraw(); $('sh' + i).querySelector('[data-c]')?.focus() } } }) });
-  $('askrow').hidden = full; $('full').hidden = !full; $('full').textContent = ps.every(p => p.pads.length) ? 'You have four openers, which is the most a Will Card can have.' : 'That’s all four spaces used. To invite someone else, cancel an invitation you haven’t approved.'; $('again').hidden = !ps.some(p => saw(p) === 'waiting'); settle();
+  $('askrow').hidden = full; $('full').hidden = !full; $('full').textContent = ps.every(p => p.pads.length) ? 'You have four openers, which is the most a Will Card can have.' : 'That’s all four spaces used. To invite someone else, cancel an invitation you haven’t approved.'; settle();
+  for (const x of all('[data-name]', $('people'))) { const h = half.find(h => h.code === x.dataset.name); if (h) { x.value = h.v; if (h.on) x.focus() } } // keeps a half-typed name
 }
 const redraw = () => { saveMine(); badge(); drawInvite() }, shut = () => openers().forEach(p => { p.open = p.stop = false });
 $('ask').onclick = () => { const name = $('who').value.trim(); if (openers().length >= LIMIT || fail(name ? null : ['who', 'Say who you’d like to invite.'])) return;
-  const m = mineNow(); if (m.next >= m.codes.length) return fail(['', 'You’ve used every invitation for this Will Card.']);
-  shut(); openers().push({ name, code: m.codes[m.next++], pads: [], fresh: [] }); $('who').value = ''; redraw(); $('people').lastElementChild.scrollIntoView({ block: 'nearest' }) };
+  const code = nextCode(mineNow()); if (!code) return fail(['', 'You’ve used every invitation for this Will Card.']);
+  shut(); openers().push({ name, code, pads: [], fresh: [] }); $('who').value = ''; redraw(); $('people').lastElementChild.scrollIntoView({ block: 'nearest' }) };
 $('again').onclick = () => guard(async () => { busy('Looking for answers…'); await refresh(); if (offline) throw Error('We couldn’t reach the blockchain. Try again when you’re connected.') }).then(() => drawInvite());
-setInterval(() => { if (rec && !document.hidden && !$('invite').hidden && !busyNow && openers().some(p => saw(p) === 'waiting')) refresh().catch(() => {}) }, 20000);
+setInterval(() => { if (rec && !document.hidden && !$('invite').hidden && !busyNow ) refresh().catch(() => {}) }, 20000);
 $('people').onclick = e => { const { do: what, i } = e.target.dataset, p = openers()[i]; if (!what || !p) return; fail();
   if (what === 'approve') return approve(p);
-  if (what === 'link') { const o = p.open; shut(); p.open = !o } if (what === 'stop' && !p.pads.length) { shut(); p.stop = true } if (what === 'keep') p.stop = false; if (what === 'ignore') { p.ignored = [...p.ignored || [], ...p.fresh]; p.fresh = [] }
-  if (what === 'drop' && !p.pads.length) openers().splice(i, 1); redraw(); if (what === 'drop' && !$('askrow').hidden) $('who').focus() };
+  if (what === 'link') { const o = p.open; shut(); p.open = !o } if (what === 'stop' && !p.pads.length) { shut(); p.stop = true } if (what === 'keep') p.stop = false;
+  if (what === 'name') { const v = all('[data-name]', $('people')).find(x => x.dataset.name === p.code).value.trim(); if (!v) return fail(['', 'Type what you call them.']); p.name = v; p.named = true } if (what === 'ignore') { p.ignored = [...p.ignored || [], ...p.fresh]; p.fresh = [] }
+  if (what === 'drop' && !p.pads.length) { (mineNow().dropped ||= []).push(p.code); openers().splice(i, 1) } redraw(); if (what === 'drop' && !$('askrow').hidden) $('who').focus() };
 $('fillpad').onclick = () => { put('o', CREATOR); fail() };
 // Approving locks a copy of the card for that opener. The creator has signed in, so their card is already open.
 const approve = p => guard(async () => { const key = JSON.stringify(p.fresh);
