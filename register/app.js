@@ -3,7 +3,7 @@ const $ = id => document.getElementById(id), all = (q, el = document) => [...el.
 const Q = [
   ['Your date of birth', ''],
   ['Who first paid you to work?', 'Any job counts, such as a paper round. First word of their name'],
-  ['What street did you live on when you left school?', 'The street’s name, without the house number'],
+  ['What street did you live on when you left school?', 'Just the name: “Patrick”, not “Patrick Street”. No house number'],
   ['Your closest friend’s surname when you left school', 'If they’ve changed it since, the one they had then']];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const CREATOR = ['19600131', 'Harcourt', 'Mill', 'Quigley'];
@@ -12,9 +12,14 @@ const PEOPLE = [
   { n: 'Tomasz', a: ['19791102', 'Marlowe', 'Lipowa', 'Nowak'] },
   { n: 'Grace', a: ['19910728', 'Fenwick', 'Station', 'Bello'] }];
 const EXAMPLE = { first: 'O’Connell’s Solicitors, Cork', ref: '1234567', signed: '2019', second: '12 Harbour Road, Cork, grey filing cabinet, top drawer' };
-const F = ['first', 'ref', 'signed', 'second'], MAX = 32, LIMIT = 3, TEST = self.TEST;
+const F = ['first', 'ref', 'signed', 'second'], MAX = 32, MORE = 3, LIMIT = 4, TEST = self.TEST;
 document.body.classList.toggle('live', !TEST);
 const HINT = '<p class="note">This is a hint, not a will or a legal record. Finding nothing doesn’t mean there is no will.</p>';
+
+/* wording. messages.js holds the words a site may change. A line that's missing there uses the words here. */
+const MSG = {}; for (const l of (self.MESSAGES || '').split('\n')) { const m = /^\s*([a-z][a-z0-9-]*)\s*:\s*(.*\S)\s*$/.exec(l); if (m) MSG[m[1]] = m[2] }
+const T = (key, text, v = {}) => (MSG[key] || text).replace(/\{(\w+)\}/g, (m, k) => k in v ? v[k] : m), H = (...x) => esc(T(...x));
+for (const e of all('[data-t]')) if (MSG[e.dataset.t]) e.innerHTML = esc(MSG[e.dataset.t]).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
 
 /* settings */
 const S = self.SETTINGS || {}, C = S.colours || {}, root = document.documentElement.style;
@@ -35,7 +40,8 @@ function start() { return new Promise((ok, no) => { const w = new Worker('worker
   w.onerror = e => no(Error(e.message || 'The locking code could not start.'));
   w.onmessage = ({ data: d }) => { if (d.ready) return ok({ run: (job, arg) => new Promise((ok, no) => { jobs[++next] = { ok, no }; w.postMessage({ id: next, job, arg }) }), end: () => w.terminate() });
     const j = jobs[d.id]; delete jobs[d.id]; d.error ? j.no(Error(d.error)) : j.ok(d.ok) } }) }
-const main = start(), run = async (job, arg) => (await main).run(job, arg);
+const SLOW = { creator: 'making the key', reply: 'making the key', find: 'making the key and trying every box', stamped: 'checking stamps' };
+const main = start(), run = async (job, arg) => { const r = async () => (await main).run(job, arg); return SLOW[job] && busyNow ? timed(SLOW[job], r) : r() };
 async function stamp(type, body, tick) {
   const parts = [...Array(8).keys()], out = new Uint8Array(64); let done = 0;
   await Promise.all(Array.from({ length: Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1)) }, async () => { const w = await start();
@@ -60,9 +66,9 @@ async function readAll() {
 }
 async function arrived(id) { for (let i = 0; i < 12; i++) { busy('Reading it back from the blockchain…'); await refresh(); if (chain.some(e => e.id === id)) return true; await CHAIN.wait(3000) } return false }
 // Everything is locked and stamped before anything is sent. If sending stops halfway, pressing the button again carries on with what's left.
-const wrap = async (type, body, note) => { const data = Uint8Array.from([...await stamp(type, body, n => stamping(n, note)), ...body]); return (await run('item', { data, tags: CHAIN.tags({ type, data }) })).bytes };
+const wrap = async (type, body, note) => { stamping(0, note); const data = Uint8Array.from([...await timed('stamping', () => stamp(type, body, n => stamping(n, note))), ...body]); return (await run('item', { data, tags: CHAIN.tags({ type, data }) })).bytes };
 async function make(type, padlock, card, note, done) { const body = await run('lock', { padlock, card }); return { id: idOf(body), bytes: await wrap(type, body, note), done } }
-async function sendAll() { while (queue.items.length) { const it = queue.items[0]; busy(`Writing to the blockchain${queue.items.length > 1 ? `: ${queue.items.length} to go` : ''}…`); await CHAIN.send(it.bytes); mine.wrote.push(it.id); it.done(it.id); saveMine(); queue.items.shift() } queue = null }
+async function sendAll() { while (queue.items.length) { const it = queue.items[0]; busy(`Writing to the blockchain${queue.items.length > 1 ? `: ${queue.items.length} to go` : ''}…`); await timed('writing', () => CHAIN.send(it.bytes)); mine.wrote.push(it.id); it.done(it.id); saveMine(); queue.items.shift() } queue = null }
 
 /* wall. Boxes are shown in an order that has nothing to do with when they were written. */
 const say = t => $('say').textContent = t, spot = e => (e.body[20] << 8 | e.body[21]);
@@ -104,14 +110,22 @@ function badAnswer(v, i, id) {
   if (!/\p{L}/u.test(v)) return [id, i === 2 ? 'Give the street’s name, not the house number.' : `Give a name for “${Q[i][0]}”.`];
 }
 const at = (p, i) => i === 0 ? dateAt(p + 0) : $(p + i).value, vals = p => Q.map((_, i) => at(p, i)), bad = p => { for (let i = 0; i < Q.length; i++) { const e = badAnswer(at(p, i), i, p + i); if (e) return e } };
-const put = (p, a) => a.forEach((v, i) => i === 0 ? putDate(p + 0, v) : $(p + i).value = v), clear = p => put(p, Q.map(() => ''));
-for (const [el, p] of [['me', 'a'], ['chk', 'c'], ['padq', 'o'], ['you', 'p'], ['mine', 'm']]) $(el).innerHTML = Q.map((_, i) => box(p, i)).join('');
-$('six').innerHTML = Q.map((_, i) => `<div>${box('r', i)}<div id="x${i}"></div><button class="mini" data-more="${i}">Add another possible answer</button></div>`).join('');
+const put = (p, a) => a.forEach((v, i) => i === 0 ? putDate(p + 0, v) : $(p + i).value = v) || (p === 'a' || p === 'p') && tidied[p](), clear = p => put(p, Q.map(() => ''));
+for (const [el, p] of [['me', 'a'], ['chk', 'c'], ['padq', 'o'], ['you', 'p']]) $(el).innerHTML = Q.map((_, i) => box(p, i)).join('');
+$('six').innerHTML = Q.map((_, i) => `<div>${box('r', i)}<div id="x${i}"></div><button class="mini" data-more="${i}">${H('another-button', 'Add another possible answer')}</button></div>`).join('');
 $('fillask').innerHTML = PEOPLE.map((p, k) => `<button class="alt" data-k="${k}">${p.n}</button>`).join('');
 $('fills').innerHTML = ['The creator', ...PEOPLE.map(p => p.n)].map((n, k) => `<button class="alt" data-k="${k}">${n}</button>`).join('') + '<button class="alt" id="spoil">Get one wrong</button>';
 
+// Shows exactly what the key is made from, tidied as in step 1 of the algorithm.
+const tidy = s => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]/gu, '');
+const longDate = v => { const [y, m, d] = v.split('-'); return v && !badDate(v) ? `${+d} ${MONTHS[m - 1]} ${y}` : '' };
+function showTidy(el, answers) { const parts = answers.map((vs, i) => [...new Set(vs.map(v => i ? tidy(v) : longDate(v)).filter(Boolean))].join(' or ')); el.hidden = !parts.some(Boolean);
+  el.innerHTML = `<b>${H('tidy-heading', 'Your key will be made from exactly this:')}</b><span>${parts.map(p => esc(p || '…')).join(' · ')}</span><small>${H('tidy-note', 'Capitals, spaces and punctuation don’t matter. Every letter does.')}</small>` }
+const tidied = { a: () => showTidy($('tidya'), vals('a').map(v => [v])), p: () => showTidy($('tidyp'), vals('p').map(v => [v])), r: () => showTidy($('tidyr'), options().map(vs => vs.map(x => x.v))) };
+for (const [el, p] of [['me', 'a'], ['you', 'p']]) for (const e of ['input', 'change']) $(el).addEventListener(e, tidied[p]);
+
 /* views */
-const TABS = ['create', 'invite', 'unlock'], UNDER = { check: 'create', works: 'create', asked: 'invite' }, VIEWS = [...TABS, 'check', 'works', 'asked', 'memory', 'numbers'];
+const TABS = ['create', 'invite', 'unlock'], UNDER = { check: 'create', works: 'create', asked: 'invite' }, VIEWS = [...TABS, 'check', 'works', 'asked', 'numbers'];
 const step = (el, n) => all('li', el).forEach((l, i) => { l.className = i < n ? 'done' : ''; i === n ? l.setAttribute('aria-current', 'step') : l.removeAttribute('aria-current') });
 const settle = () => { const o = all('.out').find(x => x.getClientRects().length || x.parentElement.getClientRects().length); if (o) o.append($('work'), $('err')) };
 function show(v) {
@@ -129,24 +143,31 @@ const lockUI = b => { for (const x of all('button:not(#stop)')) x.disabled = b }
 const busy = (t, max) => { $('work').hidden = !t; $('workt').textContent = t || ''; if (max) { $('bar').max = max; $('bar').value = 0 } else $('bar').removeAttribute('value') };
 const stamping = (n, note = '') => { $('work').hidden = false; $('bar').max = 8; $('bar').value = n; $('workt').textContent = `${note}Stamping it: ${n} of 8. The stamp is work for your device, so that filling the blockchain with junk is slow.` };
 const BAKING = 'Making your key. It’s slow on purpose, so that guessing is slow too.';
-let busyNow = false;
-async function guard(f) { fail(); lockUI(true); busyNow = true; settle(); try { await f() } catch (x) { fail(['', x.message]) } finally { busyNow = false; busy(''); lockUI(false) } }
+let busyNow = false, awake = null;
+// A phone that turns its screen off also pauses the page, so the screen stays on while there's work to do.
+const stayAwake = async () => { try { if (busyNow && !document.hidden) { const l = await navigator.wakeLock.request('screen'); if (busyNow) awake = l; else l.release() } } catch (e) {} };
+document.addEventListener('visibilitychange', stayAwake);
+async function guard(f) { fail(); lockUI(true); busyNow = true; took = {}; stayAwake(); settle(); try { await f() } catch (x) { fail(['', x.message]) } finally { busyNow = false; awake?.release().catch(() => {}); awake = null; busy(''); lockUI(false); timings() } }
+// The test page shows how long each part took on this device.
+let took = {}; const timed = async (what, f) => { const t = performance.now(); try { return await f() } finally { took[what] = (took[what] || 0) + performance.now() - t } };
+const timings = () => { const s = Object.entries(took).map(([k, v]) => `${k} ${(v / 1000).toFixed(1)} s`); if (TEST && s.length) { $('timing').hidden = false; $('timing').textContent = `Time taken on this device: ${s.join(', ')}.` } };
 let codes = [];
 const find = async answers => { const f = await run('find', { answers, entries: plain() }); codes = f.codes.map(url64); return f.cards.map(c => ({ ...c, id: chain[c.i].id })) }, own = r => r.filter(c => c.card.for === 'creator');
 
-/* sharing a message with a link */
+/* A message to copy. Nothing here opens another app, so nobody loses their place. */
 const here_ = () => location.href.split('#')[0];
-function share(el, text, link, extra = '', sent = () => {}) {
-  const both = text + '\n\n' + link;
-  el.innerHTML = `<div class="in tight"><p class="msg">${esc(text)}<span>${esc(link)}</span></p><div class="row">${navigator.share ? '<button data-s>Share</button>' : ''}<a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(both)}">WhatsApp</a><a class="btn" href="mailto:?subject=${encodeURIComponent('Finding a will')}&body=${encodeURIComponent(both)}">Email</a><button class="alt" data-c>Copy</button></div>${extra}</div>`;
-  const s = el.querySelector('[data-s]'), c = el.querySelector('[data-c]');
-  for (const a of el.querySelectorAll('a.btn')) a.addEventListener('click', sent);
-  if (s) s.onclick = () => navigator.share({ text: both }).then(sent, () => {});
-  c.onclick = async () => { try { await navigator.clipboard.writeText(both); c.textContent = 'Copied'; sent() } catch (e) { const r = document.createRange(); r.selectNodeContents(el.querySelector('.msg')); const q = getSelection(); q.removeAllRanges(); q.addRange(r); c.textContent = 'Press copy on your keyboard' } };
+function copyBox(el, text, link = '', { extra = '', copied = false, onCopy = () => {} } = {}) {
+  const both = link ? text + '\n\n' + link : text;
+  el.innerHTML = `<div class="in tight"><p class="msg">${esc(text)}${link ? `<span>${esc(link)}</span>` : ''}</p><div class="row"><button data-c>${H('copy-button', 'Copy this text')}</button></div><p class="note" role="status" data-n></p>${extra}</div>`;
+  const c = el.querySelector('[data-c]'), n = el.querySelector('[data-n]'), done = () => { c.textContent = T('copied-button', 'Copied'); n.textContent = T('copied-note', 'Paste it into a message to them, then come back here.') };
+  if (copied) done();
+  c.onclick = async () => { try { await navigator.clipboard.writeText(both); done(); onCopy() } catch (e) { const r = document.createRange(); r.selectNodeContents(el.querySelector('.msg')); const q = getSelection(); q.removeAllRanges(); q.addRange(r); n.textContent = 'Your browser didn’t allow that. The text is selected, so copy it yourself.' } };
 }
 // No message ever holds an answer, a private key, or anything that opens a card. The invitation holds a code for that one opener. It only seals their reply.
-const ASK = 'I’ve made a locked card that says where my will is. Would you be one of the people who can open it? Press the link and answer four questions about yourself. I won’t see your answers, and you don’t have to send anything back.';
-const TRY = 'You can open my Will Card now. Please test it once: answer the same four questions again.';
+const ASK = T('copy-invitation', 'I’ve made a locked card that says where my will is. Would you be one of the people who can open it? Press the link and answer four questions about yourself. I won’t see your answers.');
+const ANSWERED = T('copy-answered', 'I’ve answered my four questions for your Will Card. Please sign in and approve me.');
+const TRY = T('copy-approved', 'You’re approved. Please test my Will Card once by answering the same four questions.');
+const TESTED = T('copy-tested', 'I’ve tested your Will Card and it opened. We’re both finished.');
 /* Create a Will Card. The will moving means making a new one: openers whose padlocks are on this device get a copy too. */
 function cardForm() { const who = openers().filter(p => p.pads.length).map(p => p.name); $('also').hidden = !who.length; $('also').textContent = who.length ? `It will also be locked for ${names(who)}, so they don’t have to answer again.` : ''; preview() }
 $('fillme').onclick = () => { for (const f of F) $(f).value = EXAMPLE[f]; put('a', CREATOR); preview(); fail() };
@@ -166,7 +187,7 @@ $('checkit').onclick = () => { if (fail(bad('c'))) return; guard(async () => { c
   if (offline) throw Error('We couldn’t reach the blockchain to check. Your card may still be there. Try again when you’re connected.'); if (!here) throw Error('Your card was sent, but it isn’t showing on the blockchain yet. Wait a few minutes and try again.');
   busy(BAKING); const c = own(await find(vals('c'))).find(c => c.id === mineNow().card); paint(c ? [c.i] : [], true);
   if (!c) throw Error('It didn’t open. At least one answer is different from the ones you locked it with. Try again, or go back and make the card again.');
-  clear('c'); rec = c.card; for (const f of F) $(f).value = ''; $('workst').textContent = words(rec); $('workswhen').textContent = `Your Will Card, made ${made(rec)}`; $('goinvite').textContent = openers().length ? 'Go to your openers' : 'Invite openers'; go('works') }) };
+  clear('c'); rec = c.card; for (const f of F) $(f).value = ''; $('workst').textContent = words(rec); $('workswhen').textContent = `Your Will Card, made ${made(rec)}`; $('goinvite').textContent = openers().length ? T('go-openers-button', 'Go to your openers') : T('invite-openers-button', 'Invite openers'); go('works') }) };
 $('goinvite').onclick = () => { hash('#invite'); go('invite') };
 
 /* Invite openers */
@@ -174,7 +195,7 @@ $('gocreate').onclick = () => { $('t-create').click(); top_() };
 const saw = p => p.fresh.length ? 'answered' : p.pads.length ? 'approved' : 'waiting';
 // Looks for replies to every invitation sent from this device. The blockchain's services aren't told which entries matched.
 async function answered() { const ps = Object.values(mine.creators).flatMap(c => c.openers); if (!ps.length) return badge(); const got = await run('replies', { codes: ps.map(p => unurl(p.code)), bodies: replies.map(e => e.body) });
-  const was = JSON.stringify(ps); ps.forEach((p, i) => { p.fresh = [...new Set(got[i].map(b64))].filter(x => !p.pads.includes(x)) }); saveMine(); badge(); if (was !== JSON.stringify(ps) && !$('invite').hidden && !busyNow) drawInvite() }
+  const was = JSON.stringify(ps); ps.forEach((p, i) => { p.fresh = [...new Set(got[i].map(b64))].filter(x => !p.pads.includes(x) && !p.ignored?.includes(x)) }); saveMine(); badge(); if (was !== JSON.stringify(ps) && !$('invite').hidden && !busyNow) drawInvite() }
 const badge = () => { const n = (rec ? openers() : Object.values(mine.creators).flatMap(c => c.openers)).filter(p => saw(p) === 'answered').length; $('t-invite').innerHTML = 'Invite openers' + (n ? ` <span class="count">${n} to approve</span>` : '') };
 // Signing in: the creator's four answers open their newest card and make their invitation codes again. Nothing is checked by a server.
 // On another device, the openers who have answered are found again on the blockchain. Their names aren't there, so they're numbered.
@@ -187,25 +208,27 @@ $('signin').onclick = () => { if (fail(bad('o'))) return; guard(async () => { bu
   await signIn(c.card, c.id); clear('o') }).then(() => rec && go('invite')) };
 $('signout').onclick = () => { rec = me = null; badge(); go('invite') };
 const TURN = { waiting: ['them', 'Waiting for them'], answered: ['you', 'Waiting for you'], approved: ['done', 'Approved'] };
-function next(p) { const n = p.name, s = saw(p);
-  if (s === 'approved') return `${n} can open your Will Card. Nothing more to do.`;
-  if (s === 'waiting') return p.sent ? `${n} hasn’t answered the four questions yet.` : `Send ${n} this link.`;
-  if (p.pads.length) return `${n}’s link has been answered again, with different answers. Approve only if that was ${n}.`;
-  if (p.found) return `${n} has answered the four questions. If you’ve approved them on another device, there’s nothing more to do.`;
-  return p.fresh.length > 1 ? `${n}’s link has been answered more than once, with different answers. Approve only if that was ${n}.` : `${n} has answered the four questions. Approve them to finish. Once approved, they can always open your card.` }
+function next(p) { const name = p.name, s = saw(p);
+  if (s === 'approved') return T('status-approved', '{name} can open your Will Card. Thank you, your part is done. Please let them know:', { name });
+  if (s === 'waiting') return p.sent ? T('status-waiting', '{name} hasn’t answered the four questions yet.', { name }) : T('status-not-sent', 'Copy this and send it to {name}, by text, WhatsApp or email.', { name });
+  if (p.pads.length) return `${name}’s link has been answered again, with different answers. Approve only if that was ${name}.`;
+  if (p.found) return `${name} has answered the four questions. If you’ve approved them on another device, there’s nothing more to do.`;
+  return p.fresh.length > 1 ? `${name}’s link has been answered more than once, with different answers. Approve only if that was ${name}.` : `${name} has answered the four questions. Approve them to finish. Once approved, they can always open your card, and you can’t replace them.` }
+let copied = null; // the opener whose message was copied last
 function drawInvite() {
   $('gate').hidden = !!rec; $('list').hidden = !rec; if (!rec) return settle();
   $('steps3').hidden = openers().some(p => p.sent); $('mycardwhen').textContent = `Your Will Card, made ${made(rec)}`; $('mycard').textContent = words(rec);
   const ps = openers(), n = ps.filter(p => p.pads.length).length, full = ps.length >= LIMIT;
-  $('status').textContent = !ps.length ? 'Nobody yet. Only you can open your Will Card.' : n === 0 ? 'Only you can open your Will Card so far.' : `You and ${n === 1 ? 'one other person' : n + ' other people'} can open your Will Card.`;
-  $('people').innerHTML = ps.map((p, i) => { const b = (what, t, c = 'mini') => `<button class="${c}" data-do="${what}" data-i="${i}">${t}</button>`, s = saw(p);
-    return `<div class="who"><div class="row head"><h3>${esc(p.name)}</h3><b class="tag ${TURN[s][0]}">${p.sent || s !== 'waiting' ? TURN[s][1] : 'Not sent yet'}</b></div>` + (p.swap ? `<p>${p.pads.length ? `${esc(p.name)} can still open the copy they already have. That can’t be cancelled. Cards you make from now on won’t be locked for them.` : `${esc(p.name)}’s link will stop working.`}</p><div class="row"><button data-do="drop" data-i="${i}">${p.pads.length ? 'Replace them' : 'Remove them'}</button>${b('keep', 'Keep them')}</div>`
-      : `<p>${esc(next(p))}</p><div id="sh${i}"></div>` + (`<div class="row">${s === 'answered' ? b('approve', 'Approve ' + esc(p.name), '') : ''}${p.sent && s !== 'answered' ? b('link', p.open ? 'Hide the message' : s === 'waiting' ? 'Send the link again' : 'Ask them to test it') : ''}${b('swap', s === 'approved' ? 'Replace' : 'Remove')}</div>`)) + '</div>' }).join('');
-  ps.forEach((p, i) => { const s = saw(p); if (p.swap || s === 'answered' || (p.sent && !p.open)) return;
-    share($('sh' + i), s === 'waiting' ? ASK : TRY, here_() + (s === 'waiting' ? '#ask=' + p.code : '#unlock'), s === 'waiting' ? `<p class="note">This link is only for ${esc(p.name)}. It can’t open your card.</p>` : '', () => { p.sent = true; saveMine(); setTimeout(() => { if (!$('invite').hidden && !busyNow) { p.open = false; drawInvite() } }, 1500) }) });
-  $('askrow').hidden = full; $('full').hidden = !full; $('again').hidden = !ps.some(p => saw(p) === 'waiting'); settle();
+  $('status').textContent = n === 0 ? 'Only you can open your Will Card so far. It needs at least one opener.' : `You and ${n === 1 ? 'one other person' : n + ' other people'} can open your Will Card.`;
+  $('people').innerHTML = ps.map((p, i) => { const b = (what, t, c = 'mini') => `<button class="${c}" data-do="${what}" data-i="${i}">${esc(t)}</button>`, s = saw(p);
+    return `<div class="who"><div class="row head"><h3>${esc(p.name)}</h3><b class="tag ${TURN[s][0]}">${p.sent || s !== 'waiting' ? TURN[s][1] : 'Not sent yet'}</b></div>` + (p.stop ? `<p>${esc(p.name)}’s link will stop working.</p><div class="row"><button data-do="drop" data-i="${i}">Cancel the invitation</button>${b('keep', 'Keep it')}</div>`
+      : `<p>${esc(next(p))}</p><div id="sh${i}"></div>` + `<div class="row">${s === 'answered' ? b('approve', T('approve-button', 'Approve {name}', { name: p.name }), '') : ''}${s === 'answered' && p.pads.length ? b('ignore', 'That wasn’t them') : ''}${p.sent && s === 'waiting' ? b('link', p.open ? T('hide-message-button', 'Hide the message') : T('show-message-button', 'Show the message again')) : ''}${p.pads.length || p.found ? '' : b('stop', T('cancel-button', 'Cancel this invitation'))}</div>`) + '</div>' }).join('');
+  ps.forEach((p, i) => { const s = saw(p); if (p.stop || s === 'answered' || (s === 'waiting' && p.sent && !p.open)) return;
+    copyBox($('sh' + i), s === 'waiting' ? ASK : TRY, here_() + (s === 'waiting' ? '#ask=' + p.code : '#unlock'), { copied: copied === p.code + s, extra: s === 'waiting' ? `<p class="note">This link is only for ${esc(p.name)}. It can’t open your card.</p>` : '',
+      onCopy: () => { copied = p.code + s; if (s === 'waiting' && !p.sent) { p.sent = p.open = true; redraw(); $('sh' + i).querySelector('[data-c]')?.focus() } } }) });
+  $('askrow').hidden = full; $('full').hidden = !full; $('full').textContent = ps.every(p => p.pads.length) ? 'You have four openers, which is the most a Will Card can have.' : 'That’s all four spaces used. To invite someone else, cancel an invitation you haven’t approved.'; $('again').hidden = !ps.some(p => saw(p) === 'waiting'); settle();
 }
-const redraw = () => { saveMine(); badge(); drawInvite() }, shut = () => openers().forEach(p => { p.open = p.swap = false });
+const redraw = () => { saveMine(); badge(); drawInvite() }, shut = () => openers().forEach(p => { p.open = p.stop = false });
 $('ask').onclick = () => { const name = $('who').value.trim(); if (openers().length >= LIMIT || fail(name ? null : ['who', 'Say who you’d like to invite.'])) return;
   const m = mineNow(); if (m.next >= m.codes.length) return fail(['', 'You’ve used every invitation for this Will Card.']);
   shut(); openers().push({ name, code: m.codes[m.next++], pads: [], fresh: [] }); $('who').value = ''; redraw(); $('people').lastElementChild.scrollIntoView({ block: 'nearest' }) };
@@ -213,8 +236,8 @@ $('again').onclick = () => guard(async () => { busy('Looking for answers…'); a
 setInterval(() => { if (rec && !document.hidden && !$('invite').hidden && !busyNow && openers().some(p => saw(p) === 'waiting')) refresh().catch(() => {}) }, 20000);
 $('people').onclick = e => { const { do: what, i } = e.target.dataset, p = openers()[i]; if (!what || !p) return; fail();
   if (what === 'approve') return approve(p);
-  if (what === 'link') { const o = p.open; shut(); p.open = !o } if (what === 'swap') { shut(); p.swap = true } if (what === 'keep') p.swap = false;
-  if (what === 'drop') openers().splice(i, 1); redraw(); if (what === 'drop' && !$('askrow').hidden) $('who').focus() };
+  if (what === 'link') { const o = p.open; shut(); p.open = !o } if (what === 'stop' && !p.pads.length) { shut(); p.stop = true } if (what === 'keep') p.stop = false; if (what === 'ignore') { p.ignored = [...p.ignored || [], ...p.fresh]; p.fresh = [] }
+  if (what === 'drop' && !p.pads.length) openers().splice(i, 1); redraw(); if (what === 'drop' && !$('askrow').hidden) $('who').focus() };
 $('fillpad').onclick = () => { put('o', CREATOR); fail() };
 // Approving locks a copy of the card for that opener. The creator has signed in, so their card is already open.
 const approve = p => guard(async () => { const key = JSON.stringify(p.fresh);
@@ -231,20 +254,20 @@ $('fillask').onclick = e => { const k = e.target.dataset.k; if (k !== undefined)
 $('sendmine').onclick = () => { if (fail(bad('p') || (TEST && !$('fakepad').checked ? ['fakepad', 'This is a test that can’t be undone. Tick the box if everything is made up.'] : null))) return;
   guard(async () => { const key = JSON.stringify(vals('p'));
     if (reply?.key !== key) { reply = null; busy(BAKING); reply = { key, bytes: await wrap('reply', await run('reply', { answers: vals('p'), code: invited })) } }
-    busy('Writing to the blockchain…'); await CHAIN.send(reply.bytes); reply = null; clear('p'); $('askform').hidden = true; $('thanks').hidden = false; top_() }) };
+    busy('Writing to the blockchain…'); await timed('writing', () => CHAIN.send(reply.bytes)); reply = null; clear('p'); $('askform').hidden = true; $('thanks').hidden = false; copyBox($('tell'), ANSWERED, here_() + '#invite'); top_() }) };
 
 /* Unlock a Will Card */
 let stopped = false, perTry = 0;
-const fill = a => { put('r', a); Q.forEach((_, i) => $('x' + i).innerHTML = ''); combos() };
+const fill = a => { put('r', a); Q.forEach((_, i) => { $('x' + i).innerHTML = ''; $('six').querySelector(`[data-more="${i}"]`).hidden = false }); combos() };
 $('fills').onclick = e => { const k = e.target.dataset.k; if (e.target.id === 'spoil') { if (!$('r1').value) fill(CREATOR); $('r3').value = 'Wrong'; $('x3').innerHTML = ''; combos() } else if (k !== undefined) fill(+k ? PEOPLE[k - 1].a : CREATOR); fail() };
 let extra = 0;
 $('six').onclick = e => { const i = e.target.dataset.more; if (i === undefined) return; const id = 'z' + ++extra, d = document.createElement('div'); d.className = 'more'; d.dataset.id = id;
-  d.innerHTML = +i === 0 ? dateBox(id) : `<input id="${id}" autocomplete="off" maxlength="80" aria-label="Another possible answer: ${Q[i][0]}">`; $('x' + i).append(d); d.querySelector('input').focus() };
-$('six').addEventListener('input', () => combos());
+  d.innerHTML = +i === 0 ? dateBox(id) : `<input id="${id}" autocomplete="off" maxlength="80" aria-label="Another possible answer: ${Q[i][0]}">`; $('x' + i).append(d); e.target.hidden = all('.more', $('x' + i)).length >= MORE; d.querySelector('input').focus() };
+for (const e of ['input', 'change']) $('six').addEventListener(e, () => combos());
 const options = () => Q.map((_, i) => [{ id: 'r' + i, v: at('r', i) }, ...all('.more', $('x' + i)).map(d => ({ id: d.dataset.id, v: i === 0 ? dateAt(d.dataset.id) : $(d.dataset.id).value })).filter(x => x.v.trim())]);
 const product = o => o.reduce((some, vs) => some.flatMap(a => vs.map(x => [...a, x.v])), [[]]);
 const secs = s => s < 90 ? `${Math.max(1, Math.round(s))} seconds` : `${Math.round(s / 60)} minutes`;
-function combos() { const n = options().reduce((a, v) => a * v.length, 1); $('combos').textContent = n > 1 ? `${n} combinations` + (perTry ? `, up to about ${secs(n * perTry)}` : '') : '' }
+function combos() { tidied.r(); const n = options().reduce((a, v) => a * v.length, 1); $('combos').textContent = n > 1 ? `${n} combinations` + (perTry ? `, up to about ${secs(n * perTry)}` : '') : '' }
 $('stop').onclick = () => { stopped = true; $('workt').textContent = 'Stopping after this one…' };
 $('find').onclick = () => {
   const o = options(); let e; o.forEach((vs, i) => vs.forEach(x => e ||= badAnswer(x.v, i, x.id))); if (fail(e)) return;
@@ -256,17 +279,11 @@ $('find').onclick = () => {
       const t = performance.now(); hits = await find(a); perTry = (performance.now() - t) / 1000; n++; if (hits.length) break }
     paint(hits.map(x => x.i), true); const boxes = chain.length === 1 ? 'One box' : `${chain.length} boxes`;
     if (hits.length) { say(`${boxes} tried. ${hits.length > 1 ? hits.length + ' Will Cards' : 'One Will Card'} opened.`); fill(Q.map(() => '')); const first = own(hits)[0];
-      $('found').innerHTML = (hits.length > 1 ? `<h2>${hits.length} Will Cards opened</h2><p>The newest is first. They may be for different people, so ask at each place.</p>` : '<h2>It opened</h2>') + hits.map(c => `<div class="slip"><b>${c.card.for === 'creator' ? 'Your own Will Card' : 'Will Card'}, made ${made(c.card)}</b>${esc(words(c.card))}</div>` + (c === first ? '<div class="row"><button data-own>See your openers</button></div>' : '')).join('') + (hits.some(c => c.card.for !== 'creator') ? '<p>If you’re testing this for the person who asked you, tell them it opened. Then you’re finished.</p>' : '') + HINT;
+      $('found').innerHTML = (hits.length > 1 ? `<h2>${hits.length} Will Cards opened</h2><p>The newest is first. They may be for different people, so ask at each place.</p>` : '<h2>It opened</h2>') + hits.map(c => `<div class="slip"><b>${c.card.for === 'creator' ? 'Your own Will Card' : 'Will Card'}, made ${made(c.card)}</b>${esc(words(c.card))}</div>` + (c === first ? `<div class="row"><button data-own>${H('see-openers-button', 'See your openers')}</button></div>` : '')).join('') + (hits.some(c => c.card.for !== 'creator') ? `<div class="who"><p>${H('tested-thanks', 'Is this a test for the person who asked you? Thank you, your part is done. Please let them know:')}</p><div id="tested"></div></div>` : '') + HINT; if ($('tested')) copyBox($('tested'), TESTED);
       const b = $('found').querySelector('[data-own]'); if (b) b.onclick = () => guard(async () => { await signIn(first.card, first.id); $('found').innerHTML = '' }).then(() => { hash('#invite'); go('invite') }) }
     else { say(`${boxes} tried. None opened.`);
       $('found').innerHTML = `<h2>${stopped ? 'Stopped' : 'Nothing opened'}</h2>` + gap() + `<p>${stopped ? 'Not every combination was tried.' : 'At least one answer is different from the first time, or nobody has locked a card for these answers. It can’t tell you which. Try another spelling, or ask anyone else who might be an opener.'}</p>` + HINT }
   }).finally(() => { $('stop').hidden = true; combos(); $('found').scrollIntoView({ block: 'nearest' }) }) };
-
-/* memory test: nothing here is ever kept */
-$('number').onclick = () => { const last = $('last').value.trim(); $('result').hidden = true;
-  if (fail(bad('m') || (last && !/^\d{4}$/.test(last) ? ['last', 'Your number has four digits.'] : null))) return;
-  guard(async () => { busy(BAKING); const c = await run('number', vals('m')); clear('m'); $('code').textContent = c; $('result').hidden = false;
-    $('verdict').textContent = !last ? 'Write this down with today’s date. Your answers have been cleared.' : last === c ? 'It matches. You gave the same four answers both times.' : `It doesn’t match ${last}. At least one answer was different, or the number was copied wrongly.` }) };
 
 /* numbers */
 function numbers() { const of = t => chain.filter(e => e.type === t).length, r = of('card'), o = of('opener');
@@ -277,7 +294,7 @@ function numbers() { const of = t => chain.filter(e => e.type === t).length, r =
 /* links people arrive by */
 async function arrive() { const [k, v] = location.hash.slice(1).split('=');
   if (k === 'ask') return openAsk(readCode(v || ''));
-  if (k === 'memory' || k === 'numbers') return go(k);
+  if (k === 'numbers') return go(k);
   if (k !== 'invite' && k !== 'unlock') cardForm(); show(TABS.includes(k) ? k : 'create') }
 addEventListener('hashchange', arrive);
 $('reset').onclick = () => { try { localStorage.removeItem(KEEP) } catch (e) {} location.replace(here_()); if (location.href === here_()) location.reload() };

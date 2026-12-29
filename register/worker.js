@@ -1,6 +1,6 @@
 // The algorithm from Part 2 of the spec, version 0.1. It runs off the main page so the page stays responsive.
 // Answers and keys stay in this file's memory. Nothing here saves or sends anything.
-if (typeof lib === 'undefined') importScripts('lib.js', 'mode.js', 'arweave.js');
+if (typeof lib === 'undefined') importScripts('lib.js', 'mode.js', 'arweave.js', 'stamp.js');
 const te = new TextEncoder(), td = new TextDecoder(), none = new Uint8Array(0);
 const cat = (...a) => { const o = new Uint8Array(a.reduce((n, x) => n + x.length, 0)); let i = 0; for (const x of a) { o.set(x, i); i += x.length } return o };
 const NAME = 'OpenWillRegister 0.1';
@@ -38,9 +38,14 @@ function open(secret, body) {
 
 // Step 5: the effort stamp. Eight small puzzles, each slow to solve and quick to check.
 const stampHash = (type, body) => lib.sha256(cat(te.encode(`${NAME} stamp ${type}\n`), body));
-const solved = (hash, part, nonce) => { const h = lib.argon2js(cat(hash, Uint8Array.of(part)), nonce, { t: 1, m: 64, p: 1, dkLen: 32 }); return h[0] === 0 && h[1] < 16 };
+// stamp.js is the same puzzle as fast code, because some browsers run ordinary JavaScript very slowly. Without WebAssembly, the library does it all.
+const fast = (() => { try { const w = new WebAssembly.Instance(new WebAssembly.Module(Uint8Array.from(atob(self.STAMP), c => c.charCodeAt(0)))).exports, at = w.input();
+  return { w, load: (hash, part, nonce) => { const m = new Uint8Array(w.memory.buffer, at, 41); m.set(hash); m[32] = part; m.set(nonce, 33) }, nonce: () => new Uint8Array(w.memory.buffer, at + 33, 8).slice() } } catch (e) { return null } })();
+const slow = (hash, part, nonce) => { const h = lib.argon2js(cat(hash, Uint8Array.of(part)), nonce, { t: 1, m: 64, p: 1, dkLen: 32 }); return h[0] === 0 && h[1] < 16 };
+const solved = (hash, part, nonce) => { if (!fast) return slow(hash, part, nonce); fast.load(hash, part, nonce); return fast.w.check() === 1 };
 function solve({ type, body, part }) {
   const hash = stampHash(type, body), nonce = crypto.getRandomValues(new Uint8Array(8)), v = new DataView(nonce.buffer);
+  if (fast) { fast.load(hash, part, nonce); if (fast.w.solve(0xffffffff) && slow(hash, part, fast.nonce())) return fast.nonce() } // the published library checks every answer
   for (let i = 0; ; i++) { v.setUint32(4, i); if (solved(hash, part, nonce)) return nonce }
 }
 function stamped({ type, body, stamp }) {
@@ -71,8 +76,6 @@ const jobs = {
   find: async ({ answers, entries }) => { const b = await bake(answers); return { cards: find(keys(b).secretKey, entries), codes: codes(b) } },
   // Wraps a locked entry for Arweave, signed with a key made for this entry alone.
   item: ({ data, tags }) => Arweave.item(data, tags),
-  // Four digits taken from a hash of the baked answers. They can be compared but not turned back into the answers.
-  number: async answers => { const h = lib.sha256(cat(te.encode('memory test'), await bake(answers))); return String(((h[0] << 16) | (h[1] << 8) | h[2]) % 10000).padStart(4, '0') },
 };
 self.onmessage = async ({ data: { id, job, arg } }) => {
   try { postMessage({ id, ok: await jobs[job](arg) }) } catch (e) { postMessage({ id, error: e.message || String(e) }) }

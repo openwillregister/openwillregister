@@ -26,4 +26,14 @@ Run both programs in `checks` before you open a pull request. If your change alt
 
 While a version is a draft, it can change, and cards made with an earlier draft may not open. Once a version is final, its rules don't change. New rules go in a new version.
 
-By contributing, you agree that your work is published under the same licences as the rest of the project.
+## Licences
+
+The code is published under the AGPL, version 3, and the standard under CC BY 4.0. By contributing, you agree to these terms:
+
+1. Your work is published under the same licences as the rest of the project.
+2. You also allow the project's owner to publish it, or license it to others, under different terms, including paid ones. This is permanent, worldwide and free of charge.
+3. You wrote it yourself, or you have the right to contribute it on these terms.
+
+You keep the copyright in your own work.
+
+Say "I agree to the terms in CONTRIBUTING.md" in your first pull request.

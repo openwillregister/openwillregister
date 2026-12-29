@@ -9,7 +9,7 @@ const counter = n => Uint8Array.from({ length: n }, (_, i) => i);
 let fixed = false; // when true, every request for random bytes gets 00 01 02 ...
 const real = globalThis.crypto, fake = { getRandomValues: a => fixed ? (a.set(counter(a.length)), a) : real.getRandomValues(a) };
 const src = f => readFileSync(at(dir + f), 'utf8') + '\n';
-const load = salt => { const self = {}; const w = new Function('self', 'postMessage', 'crypto', 'globalThis', src('lib.js') + src('mode.js') + (salt ? `self.SALT = ${JSON.stringify(salt)};\n` : '') + src('arweave.js') + src('worker.js') + 'return { tidy, bake, keys, lock, open, solve, stamped, codes, seal, unseal, jobs, sha256: lib.sha256 };')(self, () => {}, fake, Object.create(globalThis, { crypto: { value: fake } })); return { ...w, SALT: self.SALT } };
+const load = salt => { const self = {}; const w = new Function('self', 'postMessage', 'crypto', 'globalThis', src('lib.js') + src('mode.js') + (salt ? `self.SALT = ${JSON.stringify(salt)};\n` : '') + src('arweave.js') + src('stamp.js') + src('worker.js') + 'return { tidy, bake, keys, lock, open, solve, solved, slow, fast, stamped, codes, seal, unseal, jobs, sha256: lib.sha256 };')(self, () => {}, fake, Object.create(globalThis, { crypto: { value: fake } })); return { ...w, SALT: self.SALT } };
 const w = load('OpenWillRegister');
 const creator = ['19600131', 'Harcourt', 'Mill', 'Quigley'];
 const opener = ['19850314', 'Bluebird', 'Patrick', "O'Keane"];
@@ -34,6 +34,7 @@ const broken = reply.slice(); broken[99] ^= 1;
 ok('an invitation code opens only its own reply', w.unseal(code, [broken, reply]).length === 1 && hex(w.unseal(code, [reply])[0]) === got.padlock && w.unseal(codes[1], [reply]).length === 0);
 ok('every invitation code is different', new Set(codes.map(hex)).size === 24);
 ok('stamp', w.stamped({ type: 'opener', body: entry, stamp: bytes(v.stamp) }));
+ok('the fast code and the published library agree on every try', w.fast && [...Array(3000).keys()].every(i => { const h = counter(32), n = new Uint8Array(8); n[0] = i; n[5] = i >> 8; return w.solved(h, i % 8, n) === w.slow(h, i % 8, n) }));
 ok('a stamp does not fit another mark', !w.stamped({ type: 'card', body: entry, stamp: bytes(v.stamp) }));
 const other = entry.slice(); other[1500] ^= 1;
 ok('a stamp does not fit another entry', !w.stamped({ type: 'opener', body: other, stamp: bytes(v.stamp) }));

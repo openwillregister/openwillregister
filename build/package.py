@@ -10,9 +10,10 @@ from pathlib import Path
 
 SOURCE, OUT = Path('register'), Path('out/register')
 POINTS = [  # In this order, because each file's fingerprint depends on the files it names.
-    ('worker.js', ['lib.js', 'mode.js', 'arweave.js']),
+    ('worker.js', ['lib.js', 'mode.js', 'arweave.js', 'stamp.js']),
     ('app.js', ['worker.js']),
-    ('index.html', ['style.css', 'settings.js', 'mode.js', 'chain.js', 'app.js']),
+    ('start.js', ['app.js']),
+    ('index.html', ['style.css', 'settings.js', 'mode.js', 'chain.js', 'start.js']),
     ('paper/index.html', ['../style.css', '../settings.js', 'paper.css', 'paper.js']),
 ]
 
