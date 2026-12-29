@@ -2,12 +2,12 @@
 // "write" is a service that puts entries on Arweave without a wallet. "read" lists services that index Arweave. Any of them can be swapped.
 self.CHAIN = (() => {
   const WRITE = 'https://upload.ardrive.io/v1/tx/solana', READ = ['https://turbo-gateway.com/graphql', 'https://ardrive.net/graphql'];
-  const VERSION = '0.1', MARKS = ['card', 'opener'], wait = ms => new Promise(r => setTimeout(r, ms));
+  const VERSION = '0.1', SIZES = { card: 2283, opener: 2283, reply: 1744 }, wait = ms => new Promise(r => setTimeout(r, ms));
   const url64 = b => { let s = ''; for (const x of b) s += String.fromCharCode(x); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') };
   const un64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
   const ask = (url, o, ms) => fetch(url, { method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(ms), ...o });
 
-  // An entry is its stamp followed by its locked copy. It's also written as a tag, so that one request can read a hundred entries.
+  // An entry is its stamp followed by its locked copy or sealed reply. It's also written as a tag, so that one request can read a hundred entries.
   const tags = e => [['App-Name', self.LABEL], ['App-Version', VERSION], ['Mark', e.type], ['Entry', url64(e.data)]];
   async function send(bytes) {
     for (let i = 0; ; i++) {
@@ -29,7 +29,7 @@ self.CHAIN = (() => {
   async function list() {
     const got = await Promise.allSettled(READ.map(all)), seen = new Map();
     for (const g of got) if (g.status === 'fulfilled') for (const { block, tags } of g.value) {
-      const v = n => tags.find(t => t.name === n)?.value || '', type = v('Mark'), text = v('Entry'); if (!MARKS.includes(type) || text.length !== 2283) continue;
+      const v = n => tags.find(t => t.name === n)?.value || '', type = v('Mark'), text = v('Entry'); if (!Object.hasOwn(SIZES, type) || text.length !== SIZES[type]) continue;
       try { const d = un64(text), date = block ? block.timestamp * 1000 : null, was = seen.get(text); if (was) was.date ??= date; else seen.set(text, { type, date, stamp: d.slice(0, 64), body: d.slice(64) }) } catch (e) {} }
     return { entries: [...seen.values()], missed: got.filter(g => g.status !== 'fulfilled').length, of: READ.length };
   }

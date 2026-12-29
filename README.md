@@ -9,9 +9,9 @@ An open standard for leaving a locked note that says where your will is. The peo
 
 ## How it works
 
-1. **Create a Will Card.** You say where the will is and answer six questions about your own life. The card doesn't name you or say what's in the will.
-2. **Invite openers.** Up to three people answer the same six questions about their own lives, each on their own device. Your device locks a copy of the card for each of them.
-3. **Unlock a Will Card.** Years later, any one of them answers the six questions again and the card opens.
+1. **Create a Will Card.** You say where the will is and answer four questions about your own life. The card doesn't name you or say what's in the will.
+2. **Invite openers.** You send up to three people a link. They answer the same four questions about their own lives, each on their own device, and send nothing back. You sign in with your four answers, see who has replied and approve them. Your device then locks a copy of the card for each one.
+3. **Unlock a Will Card.** Years later, any one of them answers the four questions again and the card opens.
 
 There is no key to keep. The answers make the key on the person's own device, and neither the answers nor the key is stored or sent. The locked copies are written to a public blockchain.
 

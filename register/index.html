@@ -37,7 +37,7 @@
       <div class="slip" id="slip" hidden><b>Your Will Card</b><span id="preview"></span></div>
     </div>
     <div class="in part">
-      <h2>Your six answers</h2>
+      <h2>Your four answers</h2>
       <p>These make your key, so you can open the card again on any device. They’re never stored, and nobody asks for your name.</p>
       <div class="two" id="me"></div>
     </div>
@@ -50,7 +50,7 @@
   <div id="check" class="in" hidden>
     <ol class="steps"><li>Create</li><li>Check</li><li>Invite</li></ol>
     <h2>Check it opens</h2>
-    <p>Your Will Card is locked, and your answers have been cleared. Answer the six questions again to see it open.</p>
+    <p>Your Will Card is locked, and your answers have been cleared. Answer the four questions again to see it open.</p>
     <button class="mini fake" id="fillcheck">Use the made-up answers</button>
     <div class="two" id="chk"></div>
     <div class="row"><button id="checkit">Unlock my Will Card</button><button class="mini" id="checkback">Back</button></div>
@@ -60,55 +60,61 @@
   <div id="works" class="in" hidden>
     <ol class="steps"><li>Create</li><li>Check</li><li>Invite</li></ol>
     <h2>It opened</h2>
-    <p>This was read back from the blockchain with your six answers. You’re the first person who can open it.</p>
+    <p>This was read back from the blockchain with your four answers. You’re the first person who can open it.</p>
     <div class="slip"><b id="workswhen"></b><span id="workst"></span></div>
     <p>If only you can open it, nobody can find it after you. Next, invite the people who should.</p>
     <div class="row"><button id="goinvite">Invite openers</button></div>
   </div>
 
   <div id="invite" role="tabpanel" aria-labelledby="t-invite" class="in" hidden>
-    <ol class="steps" id="steps3"><li>Create</li><li>Check</li><li>Invite</li></ol>
-    <div id="nocard" class="in"><h2>Make your Will Card first</h2><p>Openers are the people who can unlock your Will Card, so it has to be there before you invite them.</p>
-      <div class="row"><button id="gocreate">Create a Will Card</button><button class="mini" id="gounlock">I already have one</button></div></div>
-    <div id="padbox" class="who" hidden><h3>A padlock has arrived</h3>
-      <p>Someone has answered their six questions. You can now lock a copy of your Will Card that only they can open.</p>
-      <label>Who is it from?<select id="padwho"></select></label>
-      <label id="padnewl" hidden>What do you call them?<input id="padnew" maxlength="40"><small>Only you see this. It stays on this device.</small></label>
-      <div id="padsix" class="in tight"><p><b>Your own six answers.</b> They open your Will Card, so that it can be copied.</p><button class="mini fake" id="fillpad">Use the made-up answers</button><div class="two" id="padq"></div></div>
-      <label class="check"><input type="checkbox" id="padsure"><span>I’m sure it came from them.</span></label>
-      <p><b>You can’t undo this.</b> The copy can’t be deleted, and this person can always open it.</p>
-      <div class="row"><button id="padlock">Lock a copy for them</button><button class="mini" id="padno">Don’t use this padlock</button></div>
-      <div class="out"></div></div>
+    <div id="gate" class="in">
+      <h2>Sign in with your four answers</h2>
+      <p>Then you can invite openers, see who has answered and approve them. Use the answers you made your Will Card with. There’s no account or password, so this works on any device.</p>
+      <button class="mini fake" id="fillpad">Use the made-up answers</button>
+      <div class="two" id="padq"></div>
+      <div class="row"><button id="signin">Sign in</button></div>
+      <div class="out"></div>
+      <p>Haven’t made a Will Card yet? <button class="mini" id="gocreate">Create one first</button></p></div>
     <div id="list" class="in" hidden>
-      <h2>Invite openers</h2>
-      <p>An opener is someone who can unlock your Will Card. Each one can do it alone, with their own six answers. You can have up to three.</p>
+      <ol class="steps" id="steps3"><li>Create</li><li>Check</li><li>Invite</li></ol>
+      <div class="slip"><b id="mycardwhen"></b><span id="mycard"></span></div>
+      <h2>Status of your openers</h2>
+      <p>An opener can unlock your Will Card alone, with their own four answers. You can have up to three. Send each one a link. When they’ve answered, you approve them here.</p>
       <p id="status"></p>
       <div id="people" class="in tight"></div>
+      <div class="row"><button class="mini" id="again">Check for answers now</button></div>
       <p id="full" class="note" hidden>You can have up to three openers. To invite someone else, replace one of them.</p>
       <div class="row ask" id="askrow"><label>Who would you like to invite?<input id="who" maxlength="40" placeholder="What you call them"><small>Only you see this. It stays on this device.</small></label><button id="ask">Invite them</button></div>
       <p class="note">Has the will moved, or have you made a new one? <button class="mini" id="moved">Make a new Will Card</button></p>
+      <div class="row"><button class="alt" id="signout">Sign out</button><span class="note">Closing this page signs you out too.</span></div>
       <div class="out"></div>
     </div>
   </div>
 
   <div id="asked" class="in" hidden>
-    <ol class="steps" id="steps4"><li>Answer</li><li>Send back</li><li>Test it later</li></ol>
+    <div id="asknone" class="in" hidden><h2>That link isn’t complete</h2><p>Ask the person who invited you to send it again.</p></div>
+    <div id="already" class="in" hidden><h2>This link has been answered</h2><p>If that was you, you’re finished. Once the person who asked has approved you, you can test that their card opens.</p>
+      <div class="row"><a class="btn" href="#unlock">Test it</a><button class="mini" id="answeragain">Answer again</button></div></div>
     <div id="askform" class="in">
       <h2>Someone trusts you to find their will</h2>
-      <p>They’ve made a locked Will Card that says where their will is. They’d like you to be able to open it, perhaps many years from now. It’s fine to say no: just don’t send anything back.</p>
-      <h2>Your six answers</h2>
-      <p>These are about <b>you</b>. They make your key on this device. They’re never stored, and the person who asked won’t see them. When the time comes, you answer the same six again.</p>
+      <p>They’ve made a locked Will Card that says where their will is. They’d like you to be able to open it, perhaps many years from now. It’s fine to say no: just close this page.</p>
+      <h2>Your four answers</h2>
+      <p>These are about <b>you</b>. They make your key on this device. They’re never stored, and the person who asked won’t see them. When the time comes, you answer the same four again.</p>
       <details class="demo fake"><summary>Use made-up answers</summary><div class="row" id="fillask"></div></details>
       <div class="two" id="you"></div>
-      <div class="row"><button id="makepad">Make my padlock</button></div>
+      <p><b>This can’t be deleted.</b> Your reply goes on a public blockchain. It’s locked, and it doesn’t hold your name or your answers.</p>
+      <label class="check fake"><input type="checkbox" id="fakepad"><span>Everything I’ve typed is made up.</span></label>
+      <div class="row"><button id="sendmine">I’m finished</button></div>
       <div class="out"></div>
     </div>
-    <div id="sendback" class="in" aria-live="polite" hidden><h2>Send it back</h2><p>Your answers have been cleared. This is your padlock. It can lock a copy of the card for you, but it can’t open anything.</p><div id="sendit"></div><p class="note">The link is long, so WhatsApp or email is better than a text message. They’ll tell you when your copy is ready to test.</p></div>
+    <div id="thanks" class="in" aria-live="polite" hidden><h2>Thank you. You’re finished.</h2>
+      <p>Your answers have been cleared, and there’s nothing to send back. The person who asked you will see that you’ve answered and approve you.</p>
+      <p>When the time comes, go to this website, choose <b>Unlock a Will Card</b> and answer the same four questions.</p></div>
   </div>
 
   <div id="unlock" role="tabpanel" aria-labelledby="t-unlock" class="in" hidden>
     <h2 id="unlockh">Unlock a Will Card</h2>
-    <p id="findp">Answer six questions about yourself. If someone made you an opener, or the card is your own, your answers open it.</p>
+    <p id="findp">Answer four questions about yourself. If someone made you an opener, or the card is your own, your answers open it.</p>
     <details class="demo fake"><summary>Use made-up answers</summary><div class="row" id="fills"></div></details>
     <div class="two" id="six"></div>
     <p class="note">If you’re unsure of one, add every answer it might be. Each combination is tried.</p>

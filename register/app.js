@@ -1,16 +1,16 @@
 {
 const $ = id => document.getElementById(id), all = (q, el = document) => [...el.querySelectorAll(q)], esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const Q = [
-  ['Your date of birth', ''], ['Your mother’s surname at birth', ''], ['The last school you attended', 'Name only'],
+  ['Your date of birth', ''],
   ['Who first paid you to work?', 'Any job counts, such as a paper round. First word of their name'],
   ['What street did you live on when you left school?', 'The street’s name, without the house number'],
   ['Your closest friend’s surname when you left school', 'If they’ve changed it since, the one they had then']];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const CREATOR = ['19600131', 'Nic Gearailt', 'St. Brigid’s', 'Harcourt', 'Mill', 'Quigley'];
+const CREATOR = ['19600131', 'Harcourt', 'Mill', 'Quigley'];
 const PEOPLE = [
-  { n: 'Niamh', a: ['19850314', 'Ní Dhomhnaill', 'St. Mary’s', 'Bluebird', 'Patrick', 'Keane'] },
-  { n: 'Tomasz', a: ['19791102', 'Wójcik', 'Kopernik', 'Marlowe', 'Lipowa', 'Nowak'] },
-  { n: 'Grace', a: ['19910728', 'Okafor', 'Hillcrest', 'Fenwick', 'Station', 'Bello'] }];
+  { n: 'Niamh', a: ['19850314', 'Bluebird', 'Patrick', 'Keane'] },
+  { n: 'Tomasz', a: ['19791102', 'Marlowe', 'Lipowa', 'Nowak'] },
+  { n: 'Grace', a: ['19910728', 'Fenwick', 'Station', 'Bello'] }];
 const EXAMPLE = { first: 'O’Connell’s Solicitors, Cork', ref: '1234567', signed: '2019', second: '12 Harbour Road, Cork, grey filing cabinet, top drawer' };
 const F = ['first', 'ref', 'signed', 'second'], MAX = 32, LIMIT = 3, TEST = self.TEST;
 document.body.classList.toggle('live', !TEST);
@@ -27,10 +27,8 @@ for (const [k, v] of [['--wall', C.background], ['--door', C.main], ['--brass', 
 const b64 = b => { let s = ''; for (const x of b) s += String.fromCharCode(x); return btoa(s) }, un64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const url64 = b => b64(b).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), unurl = s => un64(s.replace(/-/g, '+').replace(/_/g, '/'));
 const day = ms => new Date(ms).toLocaleDateString('en-IE', { day: 'numeric', month: 'long', year: 'numeric' });
-// Links end with a short checksum, so a link that was cut off on the way is noticed.
-const sum = b => { let a = 1, c = 0; for (const x of b) { a = (a + x) % 65521; c = (c + a) % 65521 } return [c >> 8, c & 255, a >> 8, a & 255] };
-const pack = b => url64(Uint8Array.from([...b, ...sum(b)]));
-const unpack = s => { try { const b = unurl(s), n = b.length - 4, d = b.slice(0, n); return n > 0 && sum(d).every((x, i) => x === b[n + i]) ? d : null } catch (e) { return null } };
+// An invitation's code is 16 bytes, written as 22 characters.
+const readCode = s => { try { return /^[\w-]{22}$/.test(s) ? unurl(s) : null } catch (e) { return null } };
 
 /* workers: one for keys, and a few more while a stamp is being made */
 function start() { return new Promise((ok, no) => { const w = new Worker('worker.js'), jobs = {}; let next = 0;
@@ -45,22 +43,25 @@ async function stamp(type, body, tick) {
   return out;
 }
 
-/* What this device remembers: names you type, padlocks, who has tested, and which entries it wrote. Never an answer, a key or an unlocked card. */
-const KEEP = 'will-' + self.LABEL, load = none => { try { return JSON.parse(localStorage.getItem(KEEP)) || none } catch (e) { return none } };
-let chain = [], missed = 0, offline = false, mine = load({ card: null, openers: [], wrote: [] }), rec = null, pending = null, queue = null;
-const saveMine = () => { try { localStorage.setItem(KEEP, JSON.stringify(mine)) } catch (e) {} }, idOf = body => b64(body.slice(0, 24)), openers = () => mine.openers;
+/* What this device remembers: names you type, the invitation codes, who has answered, and which entries it wrote. Never an answer, a key or an unlocked card. */
+const KEEP = 'will2-' + self.LABEL, load = none => { try { return JSON.parse(localStorage.getItem(KEEP)) || none } catch (e) { return none } };
+let chain = [], replies = [], missed = 0, offline = false, mine = load({ wrote: [], creators: {} }), me = null, rec = null, queue = null;
+const saveMine = () => { try { localStorage.setItem(KEEP, JSON.stringify(mine)) } catch (e) {} }, idOf = body => b64(body.slice(0, 24)), mineNow = () => mine.creators[me], openers = () => mineNow()?.openers || [];
+// me is the creator who is using the page now, and rec is their open card. Both are gone when the page closes. Two people can share a device.
+const creator = cs => { mine.creators[cs[0]] ||= { codes: cs, next: 0, openers: [], card: null }; return cs[0] };
 const plain = () => chain.map(({ body }) => ({ body })), names = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a.at(-1);
 
 /* the real blockchain. Every entry is read, and any without a valid stamp is ignored. */
-async function refresh() {
-  const got = await CHAIN.list(), known = new Map(chain.map(e => [e.id, e])), fresh = []; missed = got.missed; offline = got.missed === got.of;
+let reading = null; const refresh = () => reading ||= readAll().finally(() => reading = null);
+async function readAll() {
+  const got = await CHAIN.list(), known = new Map([...chain, ...replies].map(e => [e.id, e])), fresh = []; missed = got.missed; offline = got.missed === got.of;
   for (const e of got.entries) { e.id = idOf(e.body); const k = known.get(e.id); if (k) k.date ??= e.date; else fresh.push(e) }
-  const ok = fresh.length ? await run('stamped', fresh) : []; chain.push(...fresh.filter((_, i) => ok[i])); paint(); count(); numbers();
+  const ok = fresh.length ? await run('stamped', fresh) : []; for (const e of fresh.filter((_, i) => ok[i])) (e.type === 'reply' ? replies : chain).push(e); paint(); count(); numbers(); await answered();
 }
 async function arrived(id) { for (let i = 0; i < 12; i++) { busy('Reading it back from the blockchain…'); await refresh(); if (chain.some(e => e.id === id)) return true; await CHAIN.wait(3000) } return false }
 // Everything is locked and stamped before anything is sent. If sending stops halfway, pressing the button again carries on with what's left.
-async function make(type, padlock, card, note, done) { const body = await run('lock', { padlock, card }), stamp_ = await stamp(type, body, n => stamping(n, note)), data = Uint8Array.from([...stamp_, ...body]);
-  return { id: idOf(body), bytes: (await run('item', { data, tags: CHAIN.tags({ type, data }) })).bytes, done } }
+const wrap = async (type, body, note) => { const data = Uint8Array.from([...await stamp(type, body, n => stamping(n, note)), ...body]); return (await run('item', { data, tags: CHAIN.tags({ type, data }) })).bytes };
+async function make(type, padlock, card, note, done) { const body = await run('lock', { padlock, card }); return { id: idOf(body), bytes: await wrap(type, body, note), done } }
 async function sendAll() { while (queue.items.length) { const it = queue.items[0]; busy(`Writing to the blockchain${queue.items.length > 1 ? `: ${queue.items.length} to go` : ''}…`); await CHAIN.send(it.bytes); mine.wrote.push(it.id); it.done(it.id); saveMine(); queue.items.shift() } queue = null }
 
 /* wall. Boxes are shown in an order that has nothing to do with when they were written. */
@@ -84,7 +85,7 @@ function badCard(o) {
   if (+o.signed < 1900 || +o.signed > THIS) return ['signed', +o.signed > THIS ? 'That year hasn’t happened yet.' : 'Check the year. That’s too long ago.'];
   for (const f of ['first', 'second']) if (/^(at )?(my )?(home|house|with me)\.?$/i.test(o[f] || '')) return [f, 'Nobody will know where that is in 20 years. Give the address and where to look.'];
 }
-/* six questions. The date is always asked for as day, month by name, year, and always used as year, month, day. */
+/* four questions. The date is always asked for as day, month by name, year, and always used as year, month, day. */
 const dateBox = id => `<span class="date"><input id="${id}d" inputmode="numeric" maxlength="2" placeholder="Day" aria-label="Day of birth" autocomplete="off"><select id="${id}m" aria-label="Month of birth"><option value="">Month</option>${MONTHS.map((m, i) => `<option value="${i + 1}">${m}</option>`).join('')}</select><input id="${id}y" inputmode="numeric" maxlength="4" placeholder="Year" aria-label="Year of birth" autocomplete="off"></span>`;
 const dateAt = id => { const [d, m, y] = ['d', 'm', 'y'].map(x => $(id + x).value.trim()); return d || m || y ? `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}` : '' };
 const putDate = (id, v) => { $(id + 'd').value = v ? +v.slice(6) : ''; $(id + 'm').value = v ? +v.slice(4, 6) : ''; $(id + 'y').value = v.slice(0, 4) };
@@ -100,10 +101,10 @@ const box = (p, i) => i === 0 ? `<div class="q"><b>${Q[0][0]}</b>${dateBox(p + 0
 function badAnswer(v, i, id) {
   if (i === 0) { const e = badDate(v); return e && [id + e[0], e[1]] }
   if (!/[\p{L}\p{N}]/u.test(v)) return [id, `Answer “${Q[i][0]}”.`];
-  if (!/\p{L}/u.test(v)) return [id, i === 4 ? 'Give the street’s name, not the house number.' : `Give a name for “${Q[i][0]}”.`];
+  if (!/\p{L}/u.test(v)) return [id, i === 2 ? 'Give the street’s name, not the house number.' : `Give a name for “${Q[i][0]}”.`];
 }
-const at = (p, i) => i === 0 ? dateAt(p + 0) : $(p + i).value, vals = p => Q.map((_, i) => at(p, i)), bad = p => { for (let i = 0; i < 6; i++) { const e = badAnswer(at(p, i), i, p + i); if (e) return e } };
-const put = (p, a) => a.forEach((v, i) => i === 0 ? putDate(p + 0, v) : $(p + i).value = v), clear = p => put(p, Array(6).fill(''));
+const at = (p, i) => i === 0 ? dateAt(p + 0) : $(p + i).value, vals = p => Q.map((_, i) => at(p, i)), bad = p => { for (let i = 0; i < Q.length; i++) { const e = badAnswer(at(p, i), i, p + i); if (e) return e } };
+const put = (p, a) => a.forEach((v, i) => i === 0 ? putDate(p + 0, v) : $(p + i).value = v), clear = p => put(p, Q.map(() => ''));
 for (const [el, p] of [['me', 'a'], ['chk', 'c'], ['padq', 'o'], ['you', 'p'], ['mine', 'm']]) $(el).innerHTML = Q.map((_, i) => box(p, i)).join('');
 $('six').innerHTML = Q.map((_, i) => `<div>${box('r', i)}<div id="x${i}"></div><button class="mini" data-more="${i}">Add another possible answer</button></div>`).join('');
 $('fillask').innerHTML = PEOPLE.map((p, k) => `<button class="alt" data-k="${k}">${p.n}</button>`).join('');
@@ -128,88 +129,114 @@ const lockUI = b => { for (const x of all('button:not(#stop)')) x.disabled = b }
 const busy = (t, max) => { $('work').hidden = !t; $('workt').textContent = t || ''; if (max) { $('bar').max = max; $('bar').value = 0 } else $('bar').removeAttribute('value') };
 const stamping = (n, note = '') => { $('work').hidden = false; $('bar').max = 8; $('bar').value = n; $('workt').textContent = `${note}Stamping it: ${n} of 8. The stamp is work for your device, so that filling the blockchain with junk is slow.` };
 const BAKING = 'Making your key. It’s slow on purpose, so that guessing is slow too.';
-async function guard(f) { fail(); lockUI(true); settle(); try { await f() } catch (x) { fail(['', x.message]) } finally { busy(''); lockUI(false) } }
-const find = async answers => (await run('find', { answers, entries: plain() })).map(c => ({ ...c, id: chain[c.i].id })), own = r => r.filter(c => c.card.for === 'creator');
+let busyNow = false;
+async function guard(f) { fail(); lockUI(true); busyNow = true; settle(); try { await f() } catch (x) { fail(['', x.message]) } finally { busyNow = false; busy(''); lockUI(false) } }
+let codes = [];
+const find = async answers => { const f = await run('find', { answers, entries: plain() }); codes = f.codes.map(url64); return f.cards.map(c => ({ ...c, id: chain[c.i].id })) }, own = r => r.filter(c => c.card.for === 'creator');
 
 /* sharing a message with a link */
 const here_ = () => location.href.split('#')[0];
-function share(el, text, link, extra = '') {
+function share(el, text, link, extra = '', sent = () => {}) {
   const both = text + '\n\n' + link;
   el.innerHTML = `<div class="in tight"><p class="msg">${esc(text)}<span>${esc(link)}</span></p><div class="row">${navigator.share ? '<button data-s>Share</button>' : ''}<a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(both)}">WhatsApp</a><a class="btn" href="mailto:?subject=${encodeURIComponent('Finding a will')}&body=${encodeURIComponent(both)}">Email</a><button class="alt" data-c>Copy</button></div>${extra}</div>`;
   const s = el.querySelector('[data-s]'), c = el.querySelector('[data-c]');
-  if (s) s.onclick = () => navigator.share({ text: both }).catch(() => {});
-  c.onclick = async () => { try { await navigator.clipboard.writeText(both); c.textContent = 'Copied' } catch (e) { const r = document.createRange(); r.selectNodeContents(el.querySelector('.msg')); const q = getSelection(); q.removeAllRanges(); q.addRange(r); c.textContent = 'Press copy on your keyboard' } };
+  for (const a of el.querySelectorAll('a.btn')) a.addEventListener('click', sent);
+  if (s) s.onclick = () => navigator.share({ text: both }).then(sent, () => {});
+  c.onclick = async () => { try { await navigator.clipboard.writeText(both); c.textContent = 'Copied'; sent() } catch (e) { const r = document.createRange(); r.selectNodeContents(el.querySelector('.msg')); const q = getSelection(); q.removeAllRanges(); q.addRange(r); c.textContent = 'Press copy on your keyboard' } };
 }
-// No message ever holds an answer, a private key, or anything that opens a card. The invitation is the plain address of the question page.
-const ASK = 'I’ve made a locked card that says where my will is. Would you be one of the people who can open it? It’s six questions about you, and I won’t see your answers.';
-const BACK = 'Here’s my padlock. You can use it to lock a copy of your Will Card for me. It can’t open anything.';
-const TRY = 'Your copy of my Will Card is ready. Please test it once: answer the same six questions again. Then tell me if it opened.';
+// No message ever holds an answer, a private key, or anything that opens a card. The invitation holds a code for that one opener. It only seals their reply.
+const ASK = 'I’ve made a locked card that says where my will is. Would you be one of the people who can open it? Press the link and answer four questions about yourself. I won’t see your answers, and you don’t have to send anything back.';
+const TRY = 'You can open my Will Card now. Please test it once: answer the same four questions again.';
 /* Create a Will Card. The will moving means making a new one: openers whose padlocks are on this device get a copy too. */
-function cardForm() { const who = openers().filter(p => p.pad).map(p => p.name); $('also').hidden = !who.length; $('also').textContent = who.length ? `It will also be locked for ${names(who)}, so they don’t have to answer again.` : ''; preview() }
+function cardForm() { const who = openers().filter(p => p.pads.length).map(p => p.name); $('also').hidden = !who.length; $('also').textContent = who.length ? `It will also be locked for ${names(who)}, so they don’t have to answer again.` : ''; preview() }
 $('fillme').onclick = () => { for (const f of F) $(f).value = EXAMPLE[f]; put('a', CREATOR); preview(); fail() };
 for (const f of F) $(f).addEventListener('input', preview);
 $('lock').onclick = () => { const o = typed(); if (fail(badCard(o) || bad('a') || (TEST && !$('fake').checked ? ['fake', 'This is a test that can’t be undone. Tick the box if everything is made up.'] : null))) return;
   guard(async () => { const key = JSON.stringify([o, vals('a')]);
-    if (queue?.key !== key) { queue = null; busy(BAKING); const pad = await run('padlock', vals('a')), date = new Date().toISOString().slice(0, 16) + 'Z', who = openers().filter(p => p.pad), items = [], n = i => who.length ? `Copy ${i} of ${who.length + 1}. ` : '';
-      items.push(await make('card', pad, { v: '0.1', for: 'creator', date, ...o }, n(1), id => { mine.card = id }));
-      for (const [i, p] of who.entries()) items.push(await make('opener', un64(p.pad), { v: '0.1', for: 'opener', date, ...o }, n(i + 2), () => { p.state = 'locked'; p.open = false }));
+    if (queue?.key !== key) { queue = null; busy(BAKING); const { padlock: pad, codes: cs } = await run('creator', vals('a')), date = new Date().toISOString().slice(0, 16) + 'Z', id = creator(cs.map(url64)), who = mine.creators[id].openers.flatMap(p => p.pads), items = [], n = i => who.length ? `Copy ${i} of ${who.length + 1}. ` : '';
+      items.push(await make('card', pad, { v: '0.1', for: 'creator', date, ...o }, n(1), entry => { me = id; mineNow().card = entry }));
+      for (const [i, p] of who.entries()) items.push(await make('opener', un64(p), { v: '0.1', for: 'opener', date, ...o }, n(i + 2), () => {}));
       queue = { key, items } }
     await sendAll(); clear('a'); $('fake').checked = false; rec = null; go('check') }) };
 
 /* Check it opens */
 $('fillcheck').onclick = () => { put('c', CREATOR); fail() };
 $('checkback').onclick = () => { clear('c'); cardForm(); go('create') };
-$('checkit').onclick = () => { if (fail(bad('c'))) return; guard(async () => { const here = await arrived(mine.card);
+$('checkit').onclick = () => { if (fail(bad('c'))) return; guard(async () => { const here = await arrived(mineNow().card);
   if (offline) throw Error('We couldn’t reach the blockchain to check. Your card may still be there. Try again when you’re connected.'); if (!here) throw Error('Your card was sent, but it isn’t showing on the blockchain yet. Wait a few minutes and try again.');
-  busy(BAKING); const c = own(await find(vals('c'))).find(c => c.id === mine.card); paint(c ? [c.i] : [], true);
+  busy(BAKING); const c = own(await find(vals('c'))).find(c => c.id === mineNow().card); paint(c ? [c.i] : [], true);
   if (!c) throw Error('It didn’t open. At least one answer is different from the ones you locked it with. Try again, or go back and make the card again.');
-  clear('c'); rec = c.card; for (const f of F) $(f).value = ''; $('workst').textContent = words(rec); $('workswhen').textContent = `Your Will Card, made ${made(rec)}`; $('goinvite').textContent = openers().some(p => p.state !== 'waiting') ? 'Go to your openers' : 'Invite openers'; go('works') }) };
+  clear('c'); rec = c.card; for (const f of F) $(f).value = ''; $('workst').textContent = words(rec); $('workswhen').textContent = `Your Will Card, made ${made(rec)}`; $('goinvite').textContent = openers().length ? 'Go to your openers' : 'Invite openers'; go('works') }) };
 $('goinvite').onclick = () => { hash('#invite'); go('invite') };
 
 /* Invite openers */
-$('gocreate').onclick = () => { $('t-create').click(); top_() }; $('gounlock').onclick = () => { $('t-unlock').click(); top_() };
-const STATE = { waiting: ['Waiting', 'No reply yet.'], locked: ['Locked', 'Their copy is written. Ask them to test it.'], tested: ['Tested', 'They’ve opened it.'] };
+$('gocreate').onclick = () => { $('t-create').click(); top_() };
+const saw = p => p.fresh.length ? 'answered' : p.pads.length ? 'approved' : 'waiting';
+// Looks for replies to every invitation sent from this device. The blockchain's services aren't told which entries matched.
+async function answered() { const ps = Object.values(mine.creators).flatMap(c => c.openers); if (!ps.length) return badge(); const got = await run('replies', { codes: ps.map(p => unurl(p.code)), bodies: replies.map(e => e.body) });
+  const was = JSON.stringify(ps); ps.forEach((p, i) => { p.fresh = [...new Set(got[i].map(b64))].filter(x => !p.pads.includes(x)) }); saveMine(); badge(); if (was !== JSON.stringify(ps) && !$('invite').hidden && !busyNow) drawInvite() }
+const badge = () => { const n = (rec ? openers() : Object.values(mine.creators).flatMap(c => c.openers)).filter(p => saw(p) === 'answered').length; $('t-invite').innerHTML = 'Invite openers' + (n ? ` <span class="count">${n} to approve</span>` : '') };
+// Signing in: the creator's four answers open their newest card and make their invitation codes again. Nothing is checked by a server.
+// On another device, the openers who have answered are found again on the blockchain. Their names aren't there, so they're numbered.
+async function signIn(card, entry) { me = creator(codes); rec = card; const m = mineNow(); m.card = entry;
+  if (!m.openers.length && !m.next) { const got = await run('replies', { codes: m.codes.map(unurl), bodies: replies.map(e => e.body) }), at = got.flatMap((r, i) => r.length ? [i] : []);
+    m.openers = at.slice(-LIMIT).map((i, k) => ({ name: `Opener ${k + 1}`, code: m.codes[i], sent: true, pads: [], fresh: [], found: true })); m.next = at.length ? at.at(-1) + 1 + LIMIT : 0 } // skips codes that may have been sent from the other device
+  await answered() }
+$('signin').onclick = () => { if (fail(bad('o'))) return; guard(async () => { busy('Reading the blockchain…'); await refresh(); if (offline) throw Error('We couldn’t reach the blockchain. Try again when you’re connected.');
+  busy(BAKING); const c = own(await find(vals('o')))[0]; if (!c) throw Error('Those answers don’t open a Will Card. Check each one. If you made your card in the last few minutes, wait a little and try again.');
+  await signIn(c.card, c.id); clear('o') }).then(() => rec && go('invite')) };
+$('signout').onclick = () => { rec = me = null; badge(); go('invite') };
+const TURN = { waiting: ['them', 'Waiting for them'], answered: ['you', 'Waiting for you'], approved: ['done', 'Approved'] };
+function next(p) { const n = p.name, s = saw(p);
+  if (s === 'approved') return `${n} can open your Will Card. Nothing more to do.`;
+  if (s === 'waiting') return p.sent ? `${n} hasn’t answered the four questions yet.` : `Send ${n} this link.`;
+  if (p.pads.length) return `${n}’s link has been answered again, with different answers. Approve only if that was ${n}.`;
+  if (p.found) return `${n} has answered the four questions. If you’ve approved them on another device, there’s nothing more to do.`;
+  return p.fresh.length > 1 ? `${n}’s link has been answered more than once, with different answers. Approve only if that was ${n}.` : `${n} has answered the four questions. Approve them to finish. Once approved, they can always open your card.` }
 function drawInvite() {
-  $('nocard').hidden = !!mine.card; $('padbox').hidden = !pending || !mine.card; $('list').hidden = !mine.card || !!pending; $('steps3').hidden = !!pending;
-  if (!mine.card) { if (pending) { $('nocard').querySelector('h2').textContent = 'A padlock has arrived'; $('nocard').querySelector('p').textContent = 'This device doesn’t know your Will Card yet. If you made one on another device, open it here first, then press the link again.' } return }
-  const ps = openers(), n = ps.filter(p => p.pad).length, full = ps.length >= LIMIT;
-  $('status').textContent = n === 0 ? 'Only you can open it so far.' : n === 1 ? 'You and one other person can open it. Another one makes it safer.' : `You and ${n} other people can open it.`;
-  $('people').innerHTML = ps.map((p, i) => { const b = (what, t) => `<button class="mini" data-do="${what}" data-i="${i}">${t}</button>`;
-    return `<div class="who"><div class="row head"><h3>${esc(p.name)}</h3><b class="tag ${p.state}">${STATE[p.state][0]}</b><span class="note">${STATE[p.state][1]}</span></div>` + (p.swap ? `<p>${esc(p.name)} can still open the copy they already have. That can’t be cancelled. Cards you make from now on won’t be locked for them.</p><div class="row"><button data-do="drop" data-i="${i}">Replace them</button>${b('keep', 'Keep them')}</div>`
-      : `<div class="row">${p.state === 'waiting' ? b('link', p.open ? 'Hide the invitation' : 'Send the invitation') + b('drop', 'Remove') : (p.state === 'locked' ? b('link', p.open ? 'Hide the message' : 'Ask them to test it') + b('ok', 'They’ve opened it') : '') + b('swap', 'Replace this opener')}</div>`) + `<div id="sh${i}"></div></div>` }).join('');
-  ps.forEach((p, i) => { if (p.open && !p.swap) p.state === 'waiting' ? share($('sh' + i), ASK, here_() + '#ask', '<p class="note">This link is the same for everyone and there’s nothing secret in it.</p>') : share($('sh' + i), TRY, here_() + '#unlock', '<p class="note">There’s nothing secret in this link either.</p>') });
-  $('askrow').hidden = full; $('full').hidden = !full;
-  if (pending) { const w = $('padwho'), wait = ps.filter(p => p.state === 'waiting').length; w.innerHTML = (wait > 1 ? '<option value="?">Choose…</option>' : '') + ps.map((p, i) => p.state === 'waiting' ? `<option value="${i}">${esc(p.name)}</option>` : '').join('') + (full ? '' : '<option value="">Someone else</option>'); w.onchange(); $('padsix').hidden = !!rec }
-  settle();
+  $('gate').hidden = !!rec; $('list').hidden = !rec; if (!rec) return settle();
+  $('steps3').hidden = openers().some(p => p.sent); $('mycardwhen').textContent = `Your Will Card, made ${made(rec)}`; $('mycard').textContent = words(rec);
+  const ps = openers(), n = ps.filter(p => p.pads.length).length, full = ps.length >= LIMIT;
+  $('status').textContent = !ps.length ? 'Nobody yet. Only you can open your Will Card.' : n === 0 ? 'Only you can open your Will Card so far.' : `You and ${n === 1 ? 'one other person' : n + ' other people'} can open your Will Card.`;
+  $('people').innerHTML = ps.map((p, i) => { const b = (what, t, c = 'mini') => `<button class="${c}" data-do="${what}" data-i="${i}">${t}</button>`, s = saw(p);
+    return `<div class="who"><div class="row head"><h3>${esc(p.name)}</h3><b class="tag ${TURN[s][0]}">${p.sent || s !== 'waiting' ? TURN[s][1] : 'Not sent yet'}</b></div>` + (p.swap ? `<p>${p.pads.length ? `${esc(p.name)} can still open the copy they already have. That can’t be cancelled. Cards you make from now on won’t be locked for them.` : `${esc(p.name)}’s link will stop working.`}</p><div class="row"><button data-do="drop" data-i="${i}">${p.pads.length ? 'Replace them' : 'Remove them'}</button>${b('keep', 'Keep them')}</div>`
+      : `<p>${esc(next(p))}</p><div id="sh${i}"></div>` + (`<div class="row">${s === 'answered' ? b('approve', 'Approve ' + esc(p.name), '') : ''}${p.sent && s !== 'answered' ? b('link', p.open ? 'Hide the message' : s === 'waiting' ? 'Send the link again' : 'Ask them to test it') : ''}${b('swap', s === 'approved' ? 'Replace' : 'Remove')}</div>`)) + '</div>' }).join('');
+  ps.forEach((p, i) => { const s = saw(p); if (p.swap || s === 'answered' || (p.sent && !p.open)) return;
+    share($('sh' + i), s === 'waiting' ? ASK : TRY, here_() + (s === 'waiting' ? '#ask=' + p.code : '#unlock'), s === 'waiting' ? `<p class="note">This link is only for ${esc(p.name)}. It can’t open your card.</p>` : '', () => { p.sent = true; saveMine(); setTimeout(() => { if (!$('invite').hidden && !busyNow) { p.open = false; drawInvite() } }, 1500) }) });
+  $('askrow').hidden = full; $('full').hidden = !full; $('again').hidden = !ps.some(p => saw(p) === 'waiting'); settle();
 }
-const redraw = () => { saveMine(); drawInvite() }, shut = () => openers().forEach(p => { p.open = p.swap = false });
-$('padwho').onchange = () => $('padnewl').hidden = $('padwho').value !== '';
-$('ask').onclick = () => { const name = $('who').value.trim(); if (openers().length >= LIMIT || fail(name ? null : ['who', 'Say who you’d like to invite.'])) return; shut(); openers().push({ name, state: 'waiting', open: true }); $('who').value = ''; redraw(); $('people').lastElementChild.scrollIntoView({ block: 'nearest' }) };
+const redraw = () => { saveMine(); badge(); drawInvite() }, shut = () => openers().forEach(p => { p.open = p.swap = false });
+$('ask').onclick = () => { const name = $('who').value.trim(); if (openers().length >= LIMIT || fail(name ? null : ['who', 'Say who you’d like to invite.'])) return;
+  const m = mineNow(); if (m.next >= m.codes.length) return fail(['', 'You’ve used every invitation for this Will Card.']);
+  shut(); openers().push({ name, code: m.codes[m.next++], pads: [], fresh: [] }); $('who').value = ''; redraw(); $('people').lastElementChild.scrollIntoView({ block: 'nearest' }) };
+$('again').onclick = () => guard(async () => { busy('Looking for answers…'); await refresh(); if (offline) throw Error('We couldn’t reach the blockchain. Try again when you’re connected.') }).then(() => drawInvite());
+setInterval(() => { if (rec && !document.hidden && !$('invite').hidden && !busyNow && openers().some(p => saw(p) === 'waiting')) refresh().catch(() => {}) }, 20000);
 $('people').onclick = e => { const { do: what, i } = e.target.dataset, p = openers()[i]; if (!what || !p) return; fail();
-  if (what === 'link') { const o = p.open; shut(); p.open = !o } if (what === 'ok') { p.state = 'tested'; p.open = false } if (what === 'swap') { shut(); p.swap = true } if (what === 'keep') p.swap = false;
-  if (what === 'drop') openers().splice(i, 1); redraw(); if (what === 'drop') $('who').focus() };
+  if (what === 'approve') return approve(p);
+  if (what === 'link') { const o = p.open; shut(); p.open = !o } if (what === 'swap') { shut(); p.swap = true } if (what === 'keep') p.swap = false;
+  if (what === 'drop') openers().splice(i, 1); redraw(); if (what === 'drop' && !$('askrow').hidden) $('who').focus() };
 $('fillpad').onclick = () => { put('o', CREATOR); fail() };
-$('padno').onclick = () => { pending = null; clear('o'); go('invite') };
-$('padlock').onclick = () => { const i = $('padwho').value, name = $('padnew').value.trim(), pad = pending.pad;
-  if (fail(i === '?' ? ['padwho', 'Say who it’s from.'] : i === '' && !name ? ['padnew', 'Say who it’s from.'] : (!rec && bad('o')) || (!$('padsure').checked ? ['padsure', 'Tick the box if you’re sure it came from them.'] : null))) return;
-  guard(async () => { const key = b64(pad);
-    if (openers().some(p => p.pad === key)) throw Error('A copy is already locked with this padlock.');
-    if (!rec) { const there = await arrived(mine.card); if (!there) throw Error(offline ? 'We couldn’t reach the blockchain. Try again when you’re connected.' : 'Your Will Card isn’t showing on the blockchain yet. Wait a few minutes and try again.');
-      busy(BAKING); const c = own(await find(vals('o'))).find(c => c.id === mine.card); if (!c) throw Error('Those answers don’t open your Will Card. At least one is different from before.'); rec = c.card; clear('o'); $('padsix').hidden = true }
-    if (queue?.key !== key) { queue = null; queue = { key, items: [await make('opener', pad, { ...rec, for: 'opener' }, '', () => { shut(); const p = i === '' ? { name } : openers()[i]; if (i === '') openers().push(p); Object.assign(p, { state: 'locked', pad: key, open: true }) })] } }
-    await sendAll(); pending = null; $('padsure').checked = false; $('padnew').value = ''; go('invite'); refresh() }) };
+// Approving locks a copy of the card for that opener. The creator has signed in, so their card is already open.
+const approve = p => guard(async () => { const key = JSON.stringify(p.fresh);
+  if (queue?.key !== key) { queue = null; const items = []; for (const pad of JSON.parse(key)) items.push(await make('opener', un64(pad), { ...rec, for: 'opener' }, '', () => { p.pads.push(pad); p.fresh = p.fresh.filter(x => x !== pad); delete p.found })); queue = { key, items } }
+  await sendAll() }).then(() => { badge(); drawInvite(); refresh().catch(() => {}) });
 $('moved').onclick = () => { $('t-create').click(); top_() };
 
-/* the invited person's own screen */
-function openAsk() { clear('p'); $('askform').hidden = false; $('sendback').hidden = true; show('asked'); step($('steps4'), 0) }
+/* the invited person's own screen. Their reply is sealed with the code from their link and written to the blockchain. */
+let invited = null, reply = null;
+function openAsk(code) { invited = code; clear('p'); $('fakepad').checked = false; for (const [x, on] of [['askform', !!code], ['asknone', !code], ['thanks', false], ['already', false]]) $(x).hidden = !on; show('asked'); if (code) isAnswered(code).catch(() => {}) }
+async function isAnswered(code) { if (!replies.length) await refresh(); if ((await run('replies', { codes: [code], bodies: replies.map(e => e.body) }))[0].length && invited === code && !$('askform').hidden && !busyNow) { $('askform').hidden = true; $('already').hidden = false } }
+$('answeragain').onclick = () => { $('already').hidden = true; $('askform').hidden = false };
 $('fillask').onclick = e => { const k = e.target.dataset.k; if (k !== undefined) { put('p', PEOPLE[k].a); fail() } };
-$('makepad').onclick = () => { if (fail(bad('p'))) return; guard(async () => { busy(BAKING); const pad = await run('padlock', vals('p')); clear('p');
-  $('askform').hidden = true; $('sendback').hidden = false; step($('steps4'), 1); share($('sendit'), BACK, here_() + '#padlock=' + pack(pad)); top_() }) };
+$('sendmine').onclick = () => { if (fail(bad('p') || (TEST && !$('fakepad').checked ? ['fakepad', 'This is a test that can’t be undone. Tick the box if everything is made up.'] : null))) return;
+  guard(async () => { const key = JSON.stringify(vals('p'));
+    if (reply?.key !== key) { reply = null; busy(BAKING); reply = { key, bytes: await wrap('reply', await run('reply', { answers: vals('p'), code: invited })) } }
+    busy('Writing to the blockchain…'); await CHAIN.send(reply.bytes); reply = null; clear('p'); $('askform').hidden = true; $('thanks').hidden = false; top_() }) };
 
 /* Unlock a Will Card */
 let stopped = false, perTry = 0;
 const fill = a => { put('r', a); Q.forEach((_, i) => $('x' + i).innerHTML = ''); combos() };
-$('fills').onclick = e => { const k = e.target.dataset.k; if (e.target.id === 'spoil') { if (!$('r1').value) fill(CREATOR); $('r5').value = 'Wrong'; $('x5').innerHTML = ''; combos() } else if (k !== undefined) fill(+k ? PEOPLE[k - 1].a : CREATOR); fail() };
+$('fills').onclick = e => { const k = e.target.dataset.k; if (e.target.id === 'spoil') { if (!$('r1').value) fill(CREATOR); $('r3').value = 'Wrong'; $('x3').innerHTML = ''; combos() } else if (k !== undefined) fill(+k ? PEOPLE[k - 1].a : CREATOR); fail() };
 let extra = 0;
 $('six').onclick = e => { const i = e.target.dataset.more; if (i === undefined) return; const id = 'z' + ++extra, d = document.createElement('div'); d.className = 'more'; d.dataset.id = id;
   d.innerHTML = +i === 0 ? dateBox(id) : `<input id="${id}" autocomplete="off" maxlength="80" aria-label="Another possible answer: ${Q[i][0]}">`; $('x' + i).append(d); d.querySelector('input').focus() };
@@ -228,9 +255,9 @@ $('find').onclick = () => {
     for (const a of tries) { if (stopped) break; if (tries.length > 1) { $('bar').value = n; $('workt').textContent = `Making the key from combination ${n + 1} of ${tries.length}, then trying it on every box.` }
       const t = performance.now(); hits = await find(a); perTry = (performance.now() - t) / 1000; n++; if (hits.length) break }
     paint(hits.map(x => x.i), true); const boxes = chain.length === 1 ? 'One box' : `${chain.length} boxes`;
-    if (hits.length) { say(`${boxes} tried. ${hits.length > 1 ? hits.length + ' Will Cards' : 'One Will Card'} opened.`); fill(Array(6).fill('')); const first = own(hits)[0];
-      $('found').innerHTML = (hits.length > 1 ? `<h2>${hits.length} Will Cards opened</h2><p>The newest is first. They may be for different people, so ask at each place.</p>` : '<h2>It opened</h2>') + hits.map(c => `<div class="slip"><b>${c.card.for === 'creator' ? 'Your own Will Card' : 'Will Card'}, made ${made(c.card)}</b>${esc(words(c.card))}</div>` + (c === first ? '<div class="row"><button data-own>Invite openers</button></div>' : '')).join('') + HINT;
-      const b = $('found').querySelector('[data-own]'); if (b) b.onclick = () => { mine.card = first.id; saveMine(); rec = first.card; $('found').innerHTML = ''; go('invite') } }
+    if (hits.length) { say(`${boxes} tried. ${hits.length > 1 ? hits.length + ' Will Cards' : 'One Will Card'} opened.`); fill(Q.map(() => '')); const first = own(hits)[0];
+      $('found').innerHTML = (hits.length > 1 ? `<h2>${hits.length} Will Cards opened</h2><p>The newest is first. They may be for different people, so ask at each place.</p>` : '<h2>It opened</h2>') + hits.map(c => `<div class="slip"><b>${c.card.for === 'creator' ? 'Your own Will Card' : 'Will Card'}, made ${made(c.card)}</b>${esc(words(c.card))}</div>` + (c === first ? '<div class="row"><button data-own>See your openers</button></div>' : '')).join('') + (hits.some(c => c.card.for !== 'creator') ? '<p>If you’re testing this for the person who asked you, tell them it opened. Then you’re finished.</p>' : '') + HINT;
+      const b = $('found').querySelector('[data-own]'); if (b) b.onclick = () => guard(async () => { await signIn(first.card, first.id); $('found').innerHTML = '' }).then(() => { hash('#invite'); go('invite') }) }
     else { say(`${boxes} tried. None opened.`);
       $('found').innerHTML = `<h2>${stopped ? 'Stopped' : 'Nothing opened'}</h2>` + gap() + `<p>${stopped ? 'Not every combination was tried.' : 'At least one answer is different from the first time, or nobody has locked a card for these answers. It can’t tell you which. Try another spelling, or ask anyone else who might be an opener.'}</p>` + HINT }
   }).finally(() => { $('stop').hidden = true; combos(); $('found').scrollIntoView({ block: 'nearest' }) }) };
@@ -239,7 +266,7 @@ $('find').onclick = () => {
 $('number').onclick = () => { const last = $('last').value.trim(); $('result').hidden = true;
   if (fail(bad('m') || (last && !/^\d{4}$/.test(last) ? ['last', 'Your number has four digits.'] : null))) return;
   guard(async () => { busy(BAKING); const c = await run('number', vals('m')); clear('m'); $('code').textContent = c; $('result').hidden = false;
-    $('verdict').textContent = !last ? 'Write this down with today’s date. Your answers have been cleared.' : last === c ? 'It matches. You gave the same six answers both times.' : `It doesn’t match ${last}. At least one answer was different, or the number was copied wrongly.` }) };
+    $('verdict').textContent = !last ? 'Write this down with today’s date. Your answers have been cleared.' : last === c ? 'It matches. You gave the same four answers both times.' : `It doesn’t match ${last}. At least one answer was different, or the number was copied wrongly.` }) };
 
 /* numbers */
 function numbers() { const of = t => chain.filter(e => e.type === t).length, r = of('card'), o = of('opener');
@@ -248,11 +275,8 @@ function numbers() { const of = t => chain.filter(e => e.type === t).length, r =
   $('months').innerHTML = Object.keys(m).sort().reverse().map(k => `<tr><td>${new Date(k + '-15').toLocaleDateString('en-IE', { month: 'long', year: 'numeric' })}</td><td>${m[k].card}</td><td>${m[k].opener}</td></tr>`).join('') }
 
 /* links people arrive by */
-const CUT = 'That link was cut short on the way. Ask them to send it again, by WhatsApp or email.';
 async function arrive() { const [k, v] = location.hash.slice(1).split('=');
-  if (k === 'ask') return openAsk();
-  if (k === 'padlock') { const b = unpack(v || ''); hash('#invite'); if (!b || b.length !== 1216) { show('invite'); return fail(['', CUT]) }
-    if (openers().length >= LIMIT && !openers().some(p => p.state === 'waiting')) { go('invite'); return fail(['', 'You already have three openers. Replace one first, then press the link again.']) } pending = { pad: b }; return go('invite') }
+  if (k === 'ask') return openAsk(readCode(v || ''));
   if (k === 'memory' || k === 'numbers') return go(k);
   if (k !== 'invite' && k !== 'unlock') cardForm(); show(TABS.includes(k) ? k : 'create') }
 addEventListener('hashchange', arrive);

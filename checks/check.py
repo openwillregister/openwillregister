@@ -1,5 +1,5 @@
 # Checks v.json with different libraries from the JavaScript version.  pip install argon2-cffi cryptography kyber-py
-import hashlib, hmac, json, os, sys, unicodedata as u
+import base64, hashlib, hmac, json, os, sys, unicodedata as u
 from argon2.low_level import hash_secret_raw, Type
 from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey, X25519PublicKey
 from cryptography.hazmat.primitives.ciphers.aead import ChaCha20Poly1305
@@ -34,8 +34,13 @@ def stamped(t, b, st):
     h = hashlib.sha256(NAME + b' stamp ' + t + b'\n' + b).digest()
     for i in range(8):
         a = hash_secret_raw(h + bytes([i]), st[i*8:i*8+8], 1, 64, 1, 32, Type.ID)
-        if a[0] or a[1] >= 8: return False
+        if a[0] or a[1] >= 16: return False
     return len(st) == 64
 ok('stamp', stamped(b'opener', e, bytes.fromhex(v['stamp'])))
+# an invitation code and the reply sealed with it
+code = expand(baked, NAME + b' invite 1', 16); r = bytes.fromhex(v['reply'])
+ok('invitation code', base64.urlsafe_b64encode(code).decode().rstrip('=') == v['invite'])
+ok('the reply holds the padlock', len(r) == 1244 and ChaCha20Poly1305(hashlib.sha256(NAME + b' reply\n' + code).digest()).decrypt(r[:12], r[12:], None) == ek + px)
+ok('stamp on the reply', stamped(b'reply', r, bytes.fromhex(v['replyStamp'])))
 print('|'.join(map(tidy, ["Ελληνική Οδός","Straße","Москва","東京都","İstanbul","हिन्दी","ＡＢＣ１２"])))
 print(f'{bad} FAILED' if bad else 'all passed'); sys.exit(bool(bad))
