@@ -2,10 +2,10 @@
 
 An open standard for leaving a locked note that says where your will is. The people you choose can each open it, on their own, many years later. Anyone can use the standard, and nobody has to run a service.
 
-**This is a draft, version 0.1. Don't use it with real people's details.** A cryptographer and a lawyer still have to review it.
+**This is version 1.0 beta.** Anyone can use it, and it hasn't been independently reviewed. Cards can't be deleted. The [list for version 2](spec/1.0.md#for-version-2) says what comes next.
 
-- [Read the standard](spec/0.1.md)
-- [See the website](https://openwillregister.org)
+- [Read the standard](spec/1.0.md)
+- [Use it on the website](https://openwillregister.org)
 
 ## How it works
 
@@ -20,11 +20,11 @@ There is no key to keep. The answers make the key on the person's own device, an
 | Folder | What it holds |
 | --- | --- |
 | `spec` | The standard: the rules, the algorithm and a worked example |
-| `register` | A web page that follows the standard. `worker.js` holds the algorithm, `app.js` the screens, `messages.js` the wording you can change, and `chain.js` the reading and writing |
+| `register` | A web page that follows the standard. `worker.js` holds the algorithm, `app.js` the screens, `messages.js` the wording you can change and the switch that stops new cards, and `chain.js` the reading and writing |
 | `checks` | Two separate programs, in JavaScript and Python, that check the algorithm against the worked example |
 | `build` | Scripts that rebuild `lib.js` from published encryption libraries, rebuild `stamp.js` from `stamp.c`, and prepare the folder for a website |
 
-The page is in test mode. It writes to the real Arweave blockchain with its own salt and label, so test cards never mix with live ones. **Nothing written there can be deleted, so use made-up people only.**
+The page in `register` is the live version, so cards made with it go in the real register. To try it out, build the test version as shown below. It also writes to the real Arweave blockchain, but with its own salt and label, so test cards never mix with live ones. **Nothing written there can be deleted, so use made-up people only.**
 
 ## Try it
 
@@ -34,13 +34,15 @@ You need Node 20 or later, and Python 3.
 node checks/check.mjs                                        # the page's own algorithm
 pip install argon2-cffi cryptography kyber-py
 python3 checks/check.py                                      # a separate version, with different libraries
-python3 build/package.py                                     # the folder for a website, in out/register
+python3 build/package.py test                                # the test version, in out/register
 python3 -m http.server -d out/register                       # then open http://localhost:8000
 ```
 
+Without the word `test`, `package.py` makes the live version, ready for a website.
+
 ## Write your own
 
-You don't need this code. Any website, app or program that follows [the standard](spec/0.1.md) can open cards made by any other. Start with the worked example: if your program gets the same values, it's compatible.
+You don't need this code. Any website, app or program that follows [the standard](spec/1.0.md) can open cards made by any other. Start with the worked example: if your program gets the same values, it's compatible.
 
 ## Take part
 

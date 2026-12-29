@@ -4,13 +4,12 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src https://upload.ardrive.io https://turbo-gateway.com https://ardrive.net; form-action 'none'; base-uri 'none'">
 <title>Create or unlock a Will Card</title>
 <meta name="description" content="Create a locked card that says where your will is, invite people who can open it, or unlock one.">
-<meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="favicon.svg"><link rel="stylesheet" href="style.css">
 <script src="settings.js" defer></script><script src="mode.js" defer></script><script src="chain.js" defer></script><script src="start.js" defer></script></head><body>
 
 <section class="band" id="top"><div class="in">
-  <div class="site"><a id="home" href="https://openwillregister.org/">Open Will Register</a><a href="https://openwillregister.org/spec/0.1/">Read the rules</a></div>
+  <div class="site"><a id="home" href="https://openwillregister.org/">Open Will Register</a><a href="https://openwillregister.org/spec/1.0/">Read the rules</a></div>
   <div><h1 id="title">Will Cards</h1><p id="intro"></p></div>
   <nav role="tablist" aria-label="What would you like to do?">
     <button role="tab" id="t-create" aria-controls="create">Create a Will Card</button>
@@ -20,13 +19,14 @@
 </div></section>
 
 <main class="band"><div class="in">
-  <div class="who fake" id="testnote"><p><b>This is a test on the real Arweave blockchain. Use made-up details only.</b> Nothing written here can ever be deleted.</p><button class="mini" id="reset">Forget everything on this device</button><p class="note" id="timing" role="status" hidden></p></div>
+  <p id="beta"><b data-t="beta-line">This is a beta.</b> <span><span data-t="beta-paper">Keep a paper Will Card as well.</span> <a href="paper/">Print one</a></span></p>
+
+  <div id="paused" class="in" hidden><h2 data-t="paused-heading">New Will Cards are paused</h2><p data-t="paused-text">You can’t make a new card or answer an invitation at the moment. Any card already made can still be unlocked.</p><div class="row"><button id="gounlock">Unlock a Will Card</button></div></div>
 
   <div id="create" role="tabpanel" aria-labelledby="t-create" class="in">
     <ol class="steps" id="steps1"><li>Create</li><li>Check</li><li>Invite</li></ol>
     <div class="in part">
       <h2 data-t="create-heading">Where is the will?</h2><p data-t="create-text">A Will Card says where to look. It never says whose will it is.</p>
-      <button class="mini fake" id="fillme">Fill this in with a made-up person</button>
       <div class="two">
         <label class="wide">First location<input id="first" maxlength="160"><small>Where would someone go to get it?</small></label>
         <label>Reference<input id="ref" maxlength="40"><small>The number on the file or envelope, such as AB/2019/45. No names.</small></label>
@@ -43,7 +43,6 @@
     </div>
     <div class="tidy" id="tidya" hidden></div>
     <div class="in tight"><p id="also" hidden></p><p><b>This can’t be deleted.</b> Once a card is on the blockchain it stays there, even if you change your mind.</p>
-      <label class="check fake"><input type="checkbox" id="fake"><span>Everything I’ve typed is made up.</span></label>
       <div class="row"><button id="lock" data-t="lock-button">Lock my Will Card</button></div></div>
     <div class="out"></div>
   </div>
@@ -52,7 +51,6 @@
     <ol class="steps"><li>Create</li><li>Check</li><li>Invite</li></ol>
     <h2 data-t="check-heading">Check it opens</h2>
     <p data-t="check-text">Your Will Card is locked, and your answers have been cleared. Answer the four questions again to see it open.</p>
-    <button class="mini fake" id="fillcheck">Use the made-up answers</button>
     <div class="two" id="chk"></div>
     <div class="row"><button id="checkit" data-t="check-button">Unlock my Will Card</button><button class="mini" id="checkback">Back</button></div>
     <div class="out"></div>
@@ -71,7 +69,6 @@
     <div id="gate" class="in">
       <h2 data-t="signin-heading">Sign in with your four answers</h2>
       <p data-t="signin-text">Then you can invite openers, see who has answered and approve them. Use the answers you made your Will Card with. There’s no account or password, so this works on any device.</p>
-      <button class="mini fake" id="fillpad">Use the made-up answers</button>
       <div class="two" id="padq"></div>
       <div class="row"><button id="signin" data-t="signin-button">Sign in</button></div>
       <div class="out"></div>
@@ -102,11 +99,9 @@
       <p data-t="asked-text">They’ve made a locked Will Card that says where their will is. They’d like you to be able to open it, perhaps many years from now. It’s fine to say no: just close this page.</p>
       <h2 data-t="your-answers-heading">Your four answers</h2>
       <p>These are about <b>you</b>. They make your key on this device. They’re never stored, and the person who asked won’t see them. When the time comes, you answer the same four again.</p>
-      <details class="demo fake"><summary>Use made-up answers</summary><div class="row" id="fillask"></div></details>
       <div class="two" id="you"></div>
       <div class="tidy" id="tidyp" hidden></div>
       <p><b>This can’t be deleted.</b> Your reply goes on a public blockchain. It’s locked, and it doesn’t hold your name or your answers.</p>
-      <label class="check fake"><input type="checkbox" id="fakepad"><span>Everything I’ve typed is made up.</span></label>
       <div class="row"><button id="sendmine" data-t="finished-button">I’m finished</button></div>
       <div class="out"></div>
     </div>
@@ -119,7 +114,6 @@
   <div id="unlock" role="tabpanel" aria-labelledby="t-unlock" class="in" hidden>
     <h2 id="unlockh" data-t="unlock-heading">Unlock a Will Card</h2>
     <p id="findp" data-t="unlock-text">Answer four questions about yourself. If someone made you an opener, or the card is your own, your answers open it.</p>
-    <details class="demo fake"><summary>Use made-up answers</summary><div class="row" id="fills"></div></details>
     <div class="two" id="six"></div>
     <p class="note" data-t="unlock-unsure">If you’re unsure of one, add every answer it might be. Each combination is tried.</p>
     <div class="tidy" id="tidyr" hidden></div>
@@ -134,7 +128,7 @@
     <p data-t="numbers-text">Anyone can count the entries on a public blockchain, with no tracking. These are counted from it now.</p>
     <dl class="nums" id="totals"></dl>
     <div class="scroll"><table><thead><tr><th>Month</th><th>New Will Cards</th><th>Copies for openers</th></tr></thead><tbody id="months"></tbody></table></div>
-    <p class="note">This counts entries written, not people. Entries without a valid effort stamp aren’t counted. Nobody can count how many wills are found, because unlocking a card leaves no trace.</p>
+    <p class="note">This counts entries written, not people. Entries without a valid stamp aren’t counted. Nobody can count how many wills are found, because unlocking a card leaves no trace.</p>
   </div>
 
   <div id="work" hidden><progress id="bar"></progress><p class="note" id="workt"></p></div>
@@ -147,8 +141,9 @@
   <p id="say" role="status">Getting the locks ready…</p>
 </div></section>
 <footer class="band"><div class="in tight">
-  <div class="row links"><a href="#numbers">Numbers</a></div>
+  <div id="feedback" class="who" hidden><h3 data-t="feedback-heading">Help make this better</h3><p data-t="feedback-text">Was anything confusing, or did something not work? This service gets better with your help.</p><div class="row"><b id="mail"></b><button class="alt" id="mailcopy" data-t="feedback-button">Copy the address</button></div><p class="note" id="mailnote" role="status"></p><p class="note">Please don’t include your four answers or where a will is.</p></div>
+  <div class="row links"><a href="#numbers">Numbers</a><a id="privacy" href="https://openwillregister.org/privacy/">Privacy</a></div>
   <p>Prefer paper? <a href="paper/">Print a Will Card</a>.</p>
-  <p class="note">Free software under the AGPL, version 3. <a href="https://openwillregister.org/code/">Get the source code</a>.</p>
+  <p class="note">Version 1.0 beta. Free software under the AGPL, version 3. <a href="https://openwillregister.org/code/">Get the source code</a>.</p>
 </div></footer>
 </body></html>

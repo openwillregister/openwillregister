@@ -1,9 +1,9 @@
-// The algorithm from Part 2 of the spec, version 0.1. It runs off the main page so the page stays responsive.
+// The algorithm from Part 2 of the spec, version 1.0. It runs off the main page so the page stays responsive.
 // Answers and keys stay in this file's memory. Nothing here saves or sends anything.
 if (typeof lib === 'undefined') importScripts('lib.js', 'mode.js', 'arweave.js', 'stamp.js');
 const te = new TextEncoder(), td = new TextDecoder(), none = new Uint8Array(0);
 const cat = (...a) => { const o = new Uint8Array(a.reduce((n, x) => n + x.length, 0)); let i = 0; for (const x of a) { o.set(x, i); i += x.length } return o };
-const NAME = 'OpenWillRegister 0.1';
+const NAME = 'OpenWillRegister 1.0';
 
 // Step 1: tidy
 const tidy = s => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]/gu, '');

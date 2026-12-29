@@ -13,7 +13,7 @@ const load = salt => { const self = {}; const w = new Function('self', 'postMess
 const w = load('OpenWillRegister');
 const creator = ['19600131', 'Harcourt', 'Mill', 'Quigley'];
 const opener = ['19850314', 'Bluebird', 'Patrick', "O'Keane"];
-const card = { v: '0.1', for: 'opener', date: '2026-12-28T15:30Z', first: "O'Connell's Solicitors, Cork", ref: '1234567', signed: '2019', second: '12 Harbour Road, Cork, grey filing cabinet, top drawer' };
+const card = { v: '1.0', for: 'opener', date: '2026-12-28T15:30Z', first: "O'Connell's Solicitors, Cork", ref: '1234567', signed: '2019', second: '12 Harbour Road, Cork, grey filing cabinet, top drawer' };
 let bad = 0; const ok = (name, x) => { console.log(x ? 'pass ' : 'FAIL ', name); if (!x) bad++ };
 
 const baked = await w.bake(opener), k = w.keys(baked);
@@ -50,7 +50,7 @@ chain.unshift(e(w.lock(k.publicKey, { ...card, date: '2031-05-02T09:00Z', first:
 const retyped = ['1985-03-14', 'BLUEBIRD ', ' patrick', 'OKEANE'];
 ok('both cards open, newest first by the date inside, wherever they sit on the chain', same(await find(retyped), ['Byrne & Co, Galway', card.first]) && same((chain.reverse(), await find(retyped)), ['Byrne & Co, Galway', card.first]));
 ok('one wrong answer opens nothing', (await find([...opener.slice(0, 2), "Saint Patrick's", ...opener.slice(3)])).length === 0);
-const page = load(); console.log('salt used by the pages:', page.SALT);
-if (page.SALT !== w.SALT) ok('test mode and the real salt never open each other\u2019s cards', (await find(opener, page)).length === 0);
+console.log('salt used by the pages:', load().SALT); const page = load('TESTopenwill');
+ok('test mode and the real salt never open each other\u2019s cards', (await find(opener, page)).length === 0);
 console.log(["Ελληνική Οδός","Straße","Москва","東京都","İstanbul","हिन्दी","ＡＢＣ１２"].map(w.tidy).join('|'));
 console.log(bad ? bad + ' FAILED' : 'all passed'); process.exit(bad ? 1 : 0);

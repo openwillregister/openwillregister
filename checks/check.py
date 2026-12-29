@@ -5,7 +5,7 @@ from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey, X
 from cryptography.hazmat.primitives.ciphers.aead import ChaCha20Poly1305
 from kyber_py.ml_kem import ML_KEM_768
 v = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'v.json')))
-NAME = b'OpenWillRegister 0.1'; bad = 0
+NAME = b'OpenWillRegister 1.0'; bad = 0
 def ok(name, x):
     global bad; print('pass ' if x else 'FAIL ', name); bad += not x
 def tidy(s):
