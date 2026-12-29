@@ -192,10 +192,10 @@ $('checkit').onclick = () => { if (fail(bad('c'))) return; guard(async () => { c
   if (offline) throw Error('We couldn’t reach the blockchain to check. Your card may still be there. Try again when you’re connected.'); if (!here) throw Error('Your card was sent, but it isn’t showing on the blockchain yet. Wait a few minutes and try again.');
   busy(BAKING); const c = own(await find(vals('c'))).find(c => c.id === mineNow().card); paint(c ? [c.i] : [], true);
   if (!c) throw Error('It didn’t open. At least one answer is different from the ones you locked it with. Try again, or go back and make the card again.');
-  clear('c'); rec = c.card; for (const f of F) $(f).value = ''; $('workst').textContent = words(rec); $('workswhen').textContent = `Your Will Card, made ${made(rec)}`; $('goinvite').textContent = openers().length ? T('go-openers-button', 'Go to your openers') : T('invite-openers-button', 'Invite openers'); go('works') }) };
+  clear('c'); rec = c.card; for (const f of F) $(f).value = ''; $('workst').textContent = words(rec); $('workswhen').textContent = `Your Will Card, made ${made(rec)}`; $('goinvite').textContent = openers().length ? T('go-openers-button', 'Go to your openers') : T('invite-openers-button', 'Manage openers'); go('works') }) };
 $('goinvite').onclick = () => { hash('#invite'); go('invite') };
 
-/* Invite openers */
+/* Manage openers */
 $('gocreate').onclick = () => { $('t-create').click(); top_() };
 const saw = p => p.fresh.length ? 'answered' : p.pads.length ? 'approved' : 'waiting';
 // Looks for replies to all of a creator's invitations, including any sent from another device. The blockchain's services aren't told which entries matched.
@@ -211,7 +211,7 @@ async function answered() {
 // Two devices can hand out invitations for the same card. The one that made the card starts from the first code and any other from the last, so that two people don't get the same one.
 function nextCode(m) { const free = i => !m.openers.some(p => p.code === m.codes[i]) && !m.dropped?.includes(m.codes[i]) && !heard[me]?.got[i].length, all = m.codes.map((_, i) => i);
   const i = m.down ? all.reverse().find(free) : all.find(i => i >= m.next && free(i)) ?? all.find(free); if (i === undefined) return; if (!m.down) m.next = Math.max(m.next, i + 1); return m.codes[i] }
-const badge = () => { const n = (rec ? openers() : Object.values(mine.creators).flatMap(c => c.openers)).filter(p => saw(p) === 'answered').length; $('t-invite').innerHTML = 'Invite openers' + (n ? ` <span class="count">${n} to approve</span>` : '') };
+const badge = () => { const n = (rec ? openers() : Object.values(mine.creators).flatMap(c => c.openers)).filter(p => saw(p) === 'answered').length; $('t-invite').innerHTML = 'Manage openers' + (n ? ` <span class="count">${n} to approve</span>` : '') };
 // Signing in: the creator's four answers open their newest card and make their invitation codes again. Nothing is checked by a server.
 async function signIn(card, entry) { const known = !!mine.creators[codes[0]]; me = creator(codes); rec = card; const m = mineNow(); m.card = entry; if (!known) m.down = true; saveMine(); await answered() }
 $('signin').onclick = () => { if (fail(bad('o'))) return; guard(async () => { busy('Reading the blockchain…'); await refresh(); if (offline) throw Error('We couldn’t reach the blockchain. Try again when you’re connected.');

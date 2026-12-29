@@ -25,9 +25,9 @@ works-next: If only you can open it, nobody can find it after you. Next, invite 
 tidy-heading: Your key will be made from exactly this:
 tidy-note: Capitals, spaces and punctuation don’t matter. Every letter does.
 go-openers-button: Go to your openers
-invite-openers-button: Invite openers
+invite-openers-button: Manage openers
 
-# Invite openers and their status. {name} is what the creator calls that opener.
+# Manage openers and their status. {name} is what the creator calls that opener.
 signin-heading: Sign in with your four answers
 signin-text: Then you can invite openers, see who has answered and approve them. Use the answers you made your Will Card with. There’s no account or password, so this works on any device.
 signin-button: Sign in
