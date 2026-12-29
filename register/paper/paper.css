@@ -1,0 +1,26 @@
+/* One card shows on screen. Three print on one A4 sheet, with dashed lines to cut along. */
+label input{margin-top:3px}
+#cards article{border:1.5px dashed var(--act);padding:clamp(16px,3vw,24px);max-width:760px}
+#cards article+article{display:none}
+#cards article>div{display:flex;flex-wrap:wrap;gap:4px 20px;justify-content:space-between;align-items:baseline;border-bottom:1.5px solid var(--brass);padding-bottom:8px}
+#cards b{font:400 27px/1.15 "Young Serif",Georgia,serif}#cards span,#cards dt,#cards p{color:var(--soft)}#cards span{font-size:15px}
+#cards dl{display:grid;grid-template-columns:9.4em 1fr;gap:0 14px;margin:8px 0 0}
+#cards dt{font-size:15px;padding-top:9px}#cards dd{margin:0;min-height:36px;padding:7px 0 3px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+#cards p{font-size:14px;margin-top:14px;max-width:none}
+@media(max-width:480px){#cards dl{grid-template-columns:1fr}#cards dd{min-height:30px;padding-top:0}}
+@page{size:A4;margin:0}
+@media print{
+  :root{color-scheme:light}
+  body>:not(main),main>.in>:not(#cards){display:none!important}
+  main>.in>#cards{display:block!important}
+  body,main,main>.in{margin:0;padding:0!important;max-width:none;background:#fff;color:#000;display:block}
+  #cards article,#cards article+article{display:flex;flex-direction:column;width:170mm;max-width:none;min-height:90mm;margin:4mm auto 0;padding:5mm 9mm 4mm;border:.4mm dashed #000;break-inside:avoid}
+  #cards article:first-child{margin-top:9mm}
+  #cards b{font-size:17pt}#cards span{font-size:10pt}#cards span,#cards dt,#cards p{color:#222}
+  #cards dl{grid-template-columns:36mm 1fr;gap:0 4mm;margin:1.5mm 0 0}
+  #cards dt{font-size:10pt;padding:2mm 0 0;line-height:1.3}#cards dd{font-size:11.5pt;line-height:1.3;min-height:7.8mm;padding:2mm 0 0;border-color:#888}
+  #cards.mid dt,#cards.mid dd{font-size:10pt;line-height:1.25;min-height:6.6mm;padding-top:1.6mm}
+  #cards.long dt,#cards.long dd{font-size:8.5pt;line-height:1.2;min-height:4.8mm;padding-top:1mm}
+  #cards *{print-color-adjust:exact;-webkit-print-color-adjust:exact}#cards article>div{border-bottom-width:.5mm}
+  #cards p{font-size:8.5pt;line-height:1.35;margin:auto 0 0;padding-top:2.5mm}
+}

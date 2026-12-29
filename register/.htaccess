@@ -1,0 +1,10 @@
+<IfModule mod_headers.c>
+  # Browsers must check for a newer copy of each page. The other files have a fingerprint in their address, so they can be kept.
+  <FilesMatch "\.html$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+  # The part that handles answers and keys may never talk to any other place.
+  <FilesMatch "^worker\.js$">
+    Header set Content-Security-Policy "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'none'"
+  </FilesMatch>
+</IfModule>

@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en-IE"><head><meta charset="utf-8">
+<!-- This policy tells the browser which places this page may talk to: the services that write to Arweave and read it. Anything else is refused. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src https://upload.ardrive.io https://turbo-gateway.com https://ardrive.net; form-action 'none'; base-uri 'none'">
+<title>Create or unlock a Will Card</title>
+<meta name="description" content="Create a locked card that says where your will is, invite people who can open it, or unlock one.">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="favicon.svg"><link rel="stylesheet" href="style.css">
+<script src="settings.js" defer></script><script src="mode.js" defer></script><script src="chain.js" defer></script><script src="app.js" defer></script></head><body>
+
+<section class="band" id="top"><div class="in">
+  <div class="site"><a id="home" href="https://openwillregister.org/">Open Will Register</a><a href="https://openwillregister.org/spec/0.1/">Read the rules</a></div>
+  <div><h1 id="title">Will Cards</h1><p id="intro"></p></div>
+  <nav role="tablist" aria-label="What would you like to do?">
+    <button role="tab" id="t-create" aria-controls="create">Create a Will Card</button>
+    <button role="tab" id="t-invite" aria-controls="invite">Invite openers</button>
+    <button role="tab" id="t-unlock" aria-controls="unlock">Unlock a Will Card</button>
+  </nav>
+</div></section>
+
+<main class="band"><div class="in">
+  <div class="who fake" id="testnote"><p><b>This is a test on the real Arweave blockchain. Use made-up details only.</b> Nothing written here can ever be deleted.</p><button class="mini" id="reset">Forget everything on this device</button></div>
+
+  <div id="create" role="tabpanel" aria-labelledby="t-create" class="in">
+    <ol class="steps" id="steps1"><li>Create</li><li>Check</li><li>Invite</li></ol>
+    <div class="in part">
+      <h2>Where is the will?</h2><p>A Will Card says where to look. It never says whose will it is.</p>
+      <button class="mini fake" id="fillme">Fill this in with a made-up person</button>
+      <div class="two">
+        <label class="wide">First location<input id="first" maxlength="160"><small>Where would someone go to get it?</small></label>
+        <label>Reference<input id="ref" maxlength="40"><small>The number on the file or envelope, such as AB/2019/45. No names.</small></label>
+        <label>Year the will was signed<input id="signed" inputmode="numeric" maxlength="4"></label>
+        <label class="wide">Second location, if there is one<input id="second" maxlength="160"><small>Be exact: the address, then where to look.</small></label>
+      </div>
+      <p class="note">Don’t put in anyone’s name, what’s in the will, account numbers or passwords.</p>
+      <div class="slip" id="slip" hidden><b>Your Will Card</b><span id="preview"></span></div>
+    </div>
+    <div class="in part">
+      <h2>Your six answers</h2>
+      <p>These make your key, so you can open the card again on any device. They’re never stored, and nobody asks for your name.</p>
+      <div class="two" id="me"></div>
+    </div>
+    <div class="in tight"><p id="also" hidden></p><p><b>This can’t be deleted.</b> Once a card is on the blockchain it stays there, even if you change your mind.</p>
+      <label class="check fake"><input type="checkbox" id="fake"><span>Everything I’ve typed is made up.</span></label>
+      <div class="row"><button id="lock">Lock my Will Card</button></div></div>
+    <div class="out"></div>
+  </div>
+
+  <div id="check" class="in" hidden>
+    <ol class="steps"><li>Create</li><li>Check</li><li>Invite</li></ol>
+    <h2>Check it opens</h2>
+    <p>Your Will Card is locked, and your answers have been cleared. Answer the six questions again to see it open.</p>
+    <button class="mini fake" id="fillcheck">Use the made-up answers</button>
+    <div class="two" id="chk"></div>
+    <div class="row"><button id="checkit">Unlock my Will Card</button><button class="mini" id="checkback">Back</button></div>
+    <div class="out"></div>
+  </div>
+
+  <div id="works" class="in" hidden>
+    <ol class="steps"><li>Create</li><li>Check</li><li>Invite</li></ol>
+    <h2>It opened</h2>
+    <p>This was read back from the blockchain with your six answers. You’re the first person who can open it.</p>
+    <div class="slip"><b id="workswhen"></b><span id="workst"></span></div>
+    <p>If only you can open it, nobody can find it after you. Next, invite the people who should.</p>
+    <div class="row"><button id="goinvite">Invite openers</button></div>
+  </div>
+
+  <div id="invite" role="tabpanel" aria-labelledby="t-invite" class="in" hidden>
+    <ol class="steps" id="steps3"><li>Create</li><li>Check</li><li>Invite</li></ol>
+    <div id="nocard" class="in"><h2>Make your Will Card first</h2><p>Openers are the people who can unlock your Will Card, so it has to be there before you invite them.</p>
+      <div class="row"><button id="gocreate">Create a Will Card</button><button class="mini" id="gounlock">I already have one</button></div></div>
+    <div id="padbox" class="who" hidden><h3>A padlock has arrived</h3>
+      <p>Someone has answered their six questions. You can now lock a copy of your Will Card that only they can open.</p>
+      <label>Who is it from?<select id="padwho"></select></label>
+      <label id="padnewl" hidden>What do you call them?<input id="padnew" maxlength="40"><small>Only you see this. It stays on this device.</small></label>
+      <div id="padsix" class="in tight"><p><b>Your own six answers.</b> They open your Will Card, so that it can be copied.</p><button class="mini fake" id="fillpad">Use the made-up answers</button><div class="two" id="padq"></div></div>
+      <label class="check"><input type="checkbox" id="padsure"><span>I’m sure it came from them.</span></label>
+      <p><b>You can’t undo this.</b> The copy can’t be deleted, and this person can always open it.</p>
+      <div class="row"><button id="padlock">Lock a copy for them</button><button class="mini" id="padno">Don’t use this padlock</button></div>
+      <div class="out"></div></div>
+    <div id="list" class="in" hidden>
+      <h2>Invite openers</h2>
+      <p>An opener is someone who can unlock your Will Card. Each one can do it alone, with their own six answers. You can have up to three.</p>
+      <p id="status"></p>
+      <div id="people" class="in tight"></div>
+      <p id="full" class="note" hidden>You can have up to three openers. To invite someone else, replace one of them.</p>
+      <div class="row ask" id="askrow"><label>Who would you like to invite?<input id="who" maxlength="40" placeholder="What you call them"><small>Only you see this. It stays on this device.</small></label><button id="ask">Invite them</button></div>
+      <p class="note">Has the will moved, or have you made a new one? <button class="mini" id="moved">Make a new Will Card</button></p>
+      <div class="out"></div>
+    </div>
+  </div>
+
+  <div id="asked" class="in" hidden>
+    <ol class="steps" id="steps4"><li>Answer</li><li>Send back</li><li>Test it later</li></ol>
+    <div id="askform" class="in">
+      <h2>Someone trusts you to find their will</h2>
+      <p>They’ve made a locked Will Card that says where their will is. They’d like you to be able to open it, perhaps many years from now. It’s fine to say no: just don’t send anything back.</p>
+      <h2>Your six answers</h2>
+      <p>These are about <b>you</b>. They make your key on this device. They’re never stored, and the person who asked won’t see them. When the time comes, you answer the same six again.</p>
+      <details class="demo fake"><summary>Use made-up answers</summary><div class="row" id="fillask"></div></details>
+      <div class="two" id="you"></div>
+      <div class="row"><button id="makepad">Make my padlock</button></div>
+      <div class="out"></div>
+    </div>
+    <div id="sendback" class="in" aria-live="polite" hidden><h2>Send it back</h2><p>Your answers have been cleared. This is your padlock. It can lock a copy of the card for you, but it can’t open anything.</p><div id="sendit"></div><p class="note">The link is long, so WhatsApp or email is better than a text message. They’ll tell you when your copy is ready to test.</p></div>
+  </div>
+
+  <div id="unlock" role="tabpanel" aria-labelledby="t-unlock" class="in" hidden>
+    <h2 id="unlockh">Unlock a Will Card</h2>
+    <p id="findp">Answer six questions about yourself. If someone made you an opener, or the card is your own, your answers open it.</p>
+    <details class="demo fake"><summary>Use made-up answers</summary><div class="row" id="fills"></div></details>
+    <div class="two" id="six"></div>
+    <p class="note">If you’re unsure of one, add every answer it might be. Each combination is tried.</p>
+    <div class="row"><button id="find">Unlock</button><button id="stop" class="alt" hidden>Stop</button><span class="note" id="combos"></span></div>
+    <div class="out"></div>
+    <div id="found" class="in" aria-live="polite"></div>
+  </div>
+
+  <div id="memory" class="in" hidden>
+    <h2>Memory test: would you give the same answers twice?</h2>
+    <p>Give your own real answers and you get a four-digit number. Write down the number and today’s date, not the answers. Come back in a month and see if you get the same number.</p>
+    <p class="note">Your answers are not saved or sent, and they’re cleared as soon as the number appears.</p>
+    <div class="two" id="mine"></div>
+    <label style="max-width:300px">Your number from last time, if you have one<input id="last" inputmode="numeric" maxlength="4" autocomplete="off"></label>
+    <div class="row"><button id="number">Get my number</button></div>
+    <div class="out"></div>
+    <div id="result" aria-live="polite" hidden><div id="code"></div><p id="verdict"></p></div>
+  </div>
+
+  <div id="numbers" class="in" hidden>
+    <h2>How many people use it?</h2>
+    <p>Anyone can count the entries on a public blockchain, with no tracking. These are counted from it now.</p>
+    <dl class="nums" id="totals"></dl>
+    <div class="scroll"><table><thead><tr><th>Month</th><th>New Will Cards</th><th>Copies for openers</th></tr></thead><tbody id="months"></tbody></table></div>
+    <p class="note">This counts entries written, not people. Entries without a valid effort stamp aren’t counted. Nobody can count how many wills are found, because unlocking a card leaves no trace.</p>
+  </div>
+
+  <div id="work" hidden><progress id="bar"></progress><p class="note" id="workt"></p></div>
+  <p id="err" class="err" role="alert"></p>
+</div></main>
+
+<section class="band" id="chain"><div class="in">
+  <h3>The blockchain</h3>
+  <div id="wall" role="img" aria-label="A wall of identical locked boxes, one for each locked copy"></div>
+  <p id="say" role="status">Getting the locks ready…</p>
+</div></section>
+<footer class="band"><div class="in tight">
+  <div class="row links"><a href="#memory">Memory test</a><a href="#numbers">Numbers</a></div>
+  <p>Prefer paper? <a href="paper/">Print a Will Card</a>.</p>
+</div></footer>
+</body></html>

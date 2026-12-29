@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en-IE"><head><meta charset="utf-8">
+<!-- This policy tells the browser to refuse any attempt by this page to send data anywhere. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Print a card saying where your will is</title>
+<meta name="description" content="Fill in a few details and print three small paper cards that tell your family where your will is. Nothing you type is sent or saved.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="../favicon.svg"><link rel="stylesheet" href="../style.css"><link rel="stylesheet" href="paper.css">
+<script src="../settings.js" defer></script><script src="paper.js" defer></script></head><body>
+<section class="band" id="top"><div class="in">
+  <div class="site"><a id="home" href="https://openwillregister.org/">Open Will Register</a></div>
+  <div><h1>I’ve made a will: tell them where it is</h1><p id="intro">Fill in a few details, print three small Will Cards, and give them to the people who’ll need to know.</p></div>
+</div></section>
+<main class="band"><div class="in">
+  <p>Fill in what you know. Leave it all empty if you’d rather print blank cards and use a pen.</p>
+  <div class="two" id="fields">
+    <label>Your full name<small>As it’s written in the will</small><input maxlength="80" autocomplete="off"></label>
+    <label>Also known as<small>Any other name people use for you</small><input maxlength="80" autocomplete="off"></label>
+    <label class="wide">Where the signed original is<small>Often with the solicitor who drew it up. If more than one was signed, list every place.</small><input maxlength="160" autocomplete="off"></label>
+    <label>Town and phone number<small>Of the solicitor, or whoever has it</small><input maxlength="80" autocomplete="off"></label>
+    <label>Where any copies are<small>Photocopies or scans, not signed ones</small><input maxlength="110" autocomplete="off"></label>
+    <label>Date on the will<small>So nobody relies on an older one</small><input maxlength="40" autocomplete="off"></label>
+    <label>Your executors<small>The people named to carry out the will</small><input maxlength="110" autocomplete="off"></label>
+  </div>
+  <h2>Your Will Card</h2>
+  <div id="cards"></div>
+  <div class="who">
+    <p><b>You’ll get three cards on one A4 sheet to cut out:</b> one to keep at home, one for your executor and one for someone else you trust.</p>
+    <div class="row"><button id="print">Print my cards</button><button id="clear" class="alt">Clear the details</button></div>
+    <p class="note">Nothing you type is sent or saved, so print your cards before you close this page.</p>
+  </div>
+</div></main>
+</body></html>
