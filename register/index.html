@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en-IE"><head><meta charset="utf-8">
+<!-- Open Will Register. Free software under the GNU AGPL, version 3 only. Source code: https://openwillregister.org/code/ -->
 <!-- This policy tells the browser which places this page may talk to: the services that write to Arweave and read it. Anything else is refused. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src https://upload.ardrive.io https://turbo-gateway.com https://ardrive.net; form-action 'none'; base-uri 'none'">
 <title>Create or unlock a Will Card</title>
@@ -19,9 +20,8 @@
 </div></section>
 
 <main class="band"><div class="in">
-  <p id="beta"><b data-t="beta-line">This is a beta.</b> <span><span data-t="beta-paper">Keep a paper Will Card as well.</span> <a href="paper/">Print one</a></span></p>
+  <p id="beta"><span data-t="top-line">This service continues to be developed.</span> <span class="paper"><span data-t="top-paper">Keep a paper Will Card as well.</span> <a href="paper/">Print one</a></span></p>
 
-  <div id="paused" class="in" hidden><h2 data-t="paused-heading">New Will Cards are paused</h2><p data-t="paused-text">You can’t make a new card or answer an invitation at the moment. Any card already made can still be unlocked.</p><div class="row"><button id="gounlock">Unlock a Will Card</button></div></div>
 
   <div id="create" role="tabpanel" aria-labelledby="t-create" class="in">
     <ol class="steps" id="steps1"><li>Create</li><li>Check</li><li>Invite</li></ol>
@@ -144,6 +144,6 @@
   <div id="feedback" class="who" hidden><h3 data-t="feedback-heading">Help make this better</h3><p data-t="feedback-text">Was anything confusing, or did something not work? This service gets better with your help.</p><div class="row"><b id="mail"></b><button class="alt" id="mailcopy" data-t="feedback-button">Copy the address</button></div><p class="note" id="mailnote" role="status"></p><p class="note">Please don’t include your four answers or where a will is.</p></div>
   <div class="row links"><a href="#numbers">Numbers</a><a id="privacy" href="https://openwillregister.org/privacy/">Privacy</a></div>
   <p>Prefer paper? <a href="paper/">Print a Will Card</a>.</p>
-  <p class="note">Version 1.0 beta. Free software under the AGPL, version 3. <a href="https://openwillregister.org/code/">Get the source code</a>.</p>
+  <p class="note">Version 1.0 beta.</p>
 </div></footer>
 </body></html>

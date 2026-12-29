@@ -20,7 +20,7 @@ There is no key to keep. The answers make the key on the person's own device, an
 | Folder | What it holds |
 | --- | --- |
 | `spec` | The standard: the rules, the algorithm and a worked example |
-| `register` | A web page that follows the standard. `worker.js` holds the algorithm, `app.js` the screens, `messages.js` the wording you can change and the switch that stops new cards, and `chain.js` the reading and writing |
+| `register` | A web page that follows the standard. `worker.js` holds the algorithm, `app.js` the screens, `messages.js` the wording you can change, and `chain.js` the reading and writing |
 | `checks` | Two separate programs, in JavaScript and Python, that check the algorithm against the worked example |
 | `build` | Scripts that rebuild `lib.js` from published encryption libraries, rebuild `stamp.js` from `stamp.c`, and prepare the folder for a website |
 

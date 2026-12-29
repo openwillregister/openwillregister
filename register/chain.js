@@ -13,9 +13,8 @@ self.CHAIN = (() => {
     for (let i = 0; ; i++) {
       try { const r = await ask(WRITE, { headers: { 'content-type': 'application/octet-stream' }, body: bytes }, 30000);
         if (r.ok) return (await r.json()).id;
-        if (r.status === 402) throw Object.assign(Error('Free writing has run out.'), { stop: true, full: true });
-        if (r.status === 429) throw Object.assign(Error('The blockchain service is busy, so not everything was written. Keep this page open, wait a few minutes and press the button again.'), { stop: true });
-        throw Error() } catch (e) { if (e.stop) throw e; if (i === 2) throw Error('The blockchain didn’t answer, so not everything was written. Check your connection and press the button again to carry on.') }
+        if (r.status === 402 || r.status === 429) throw Object.assign(Error('Refused'), { stop: true }); // the free allowance is used up, or the service is busy
+        throw Error() } catch (e) { if (e.stop || i === 2) throw e }
       await wait(1500 * (i + 1));
     }
   }

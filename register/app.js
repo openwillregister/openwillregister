@@ -24,8 +24,8 @@ const HINT = '<p class="note">This is a hint, not a will or a legal record. Find
 /* wording. messages.js holds the words a site may change. A line that's missing there uses the words here. */
 const MSG = {}; for (const l of (self.MESSAGES || '').split('\n')) { const m = /^\s*([a-z][a-z0-9-]*)\s*:\s*(.*\S)\s*$/.exec(l); if (m) MSG[m[1]] = m[2] }
 const T = (key, text, v = {}) => (MSG[key] || text).replace(/\{(\w+)\}/g, (m, k) => k in v ? v[k] : m), H = (...x) => esc(T(...x));
-// The off switch, in messages.js. When new cards are off, only Unlock and Numbers work.
-const OFF = /^(off|no|stop)/i.test(MSG['new-cards'] || '');
+const OFF = /^(off|no|stop)/i.test(MSG['new-cards'] || ''); // the switch in messages.js: when it's off, only Unlock and Numbers are here
+if (OFF) { $('t-create').hidden = $('t-invite').hidden = true; $('t-unlock').parentElement.style.gridTemplateColumns = '1fr' }
 for (const e of all('[data-t]')) if (MSG[e.dataset.t]) e.innerHTML = esc(MSG[e.dataset.t]).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
 
 /* settings */
@@ -81,9 +81,8 @@ async function arrived(id) { for (let i = 0; i < 12; i++) { busy('Reading it bac
 // Everything is locked and stamped before anything is sent. If sending stops halfway, pressing the button again carries on with what's left.
 const wrap = async (type, body, note) => { stamping(0, note); const data = Uint8Array.from([...await timed('stamping', () => stamp(type, body, n => stamping(n, note))), ...body]); return (await run('item', { data, tags: CHAIN.tags({ type, data }) })).bytes };
 async function make(type, padlock, card, note, done) { const body = await run('lock', { padlock, card }); return { id: idOf(body), bytes: await wrap(type, body, note), done } }
-// The free writing has a limit for each internet connection. When it runs out, say so, and what to do next.
-async function send(bytes, some) { try { return await CHAIN.send(bytes) } catch (e) { if (e.full) throw Error(`Free writing to the blockchain has run out on this internet connection, so ${some ? 'not everything was written' : 'nothing was written'}. Keep this page open, switch to another connection, such as mobile data instead of wifi, and press the button again.${S.feedback ? ` If that doesn’t work, please write to ${S.feedback}.` : ''}`); throw e } }
-async function sendAll() { while (queue.items.length) { const it = queue.items[0]; busy(`Writing to the blockchain${queue.items.length > 1 ? `: ${queue.items.length} to go` : ''}…`); await timed('writing', () => send(it.bytes, queue.sent)); queue.sent = true; mine.wrote.push(it.id); it.done(it.id); saveMine(); queue.items.shift() } queue = null }
+const send = async (bytes, what) => { try { return await CHAIN.send(bytes) } catch (e) { throw Error(`${what}. Please try again, or try on another internet connection.`) } };
+async function sendAll() { while (queue.items.length) { const it = queue.items[0]; busy(`Writing to the blockchain${queue.items.length > 1 ? `: ${queue.items.length} to go` : ''}…`); await timed('writing', () => send(it.bytes, queue.sent ? 'Not everything was saved' : queue.what)); queue.sent = true; mine.wrote.push(it.id); it.done(it.id); saveMine(); queue.items.shift() } queue = null }
 
 /* wall. Boxes are shown in an order that has nothing to do with when they were written. */
 const say = t => $('say').textContent = t, spot = e => (e.body[20] << 8 | e.body[21]);
@@ -140,12 +139,12 @@ const tidied = { a: () => showTidy($('tidya'), vals('a').map(v => [v])), p: () =
 for (const [el, p] of [['me', 'a'], ['you', 'p']]) for (const e of ['input', 'change']) $(el).addEventListener(e, tidied[p]);
 
 /* views */
-const TABS = ['create', 'invite', 'unlock'], UNDER = { check: 'create', works: 'create', asked: 'invite' }, VIEWS = [...TABS, 'check', 'works', 'asked', 'numbers', 'paused'];
+const TABS = ['create', 'invite', 'unlock'], UNDER = { check: 'create', works: 'create', asked: 'invite' }, VIEWS = [...TABS, 'check', 'works', 'asked', 'numbers'];
 const step = (el, n) => all('li', el).forEach((l, i) => { l.className = i < n ? 'done' : ''; i === n ? l.setAttribute('aria-current', 'step') : l.removeAttribute('aria-current') });
 const settle = () => { const o = all('.out').find(x => x.getClientRects().length || x.parentElement.getClientRects().length); if (o) o.append($('work'), $('err')) };
 // "Help make this better" sits at the foot of the page, and moves up when somebody has just finished something.
 const ask = el => { $('mailnote').textContent = ''; el ? el.append($('feedback')) : document.querySelector('footer .in').prepend($('feedback')) };
-function show(v) { let tab = UNDER[v] || v; if (OFF && v !== 'unlock' && v !== 'numbers') v = 'paused';
+function show(v) { if (OFF && v !== 'numbers') v = 'unlock'; const tab = UNDER[v] || v;
   for (const x of VIEWS) $(x).hidden = x !== v;
   for (const t of TABS) { const on = t === tab, b = $('t-' + t); b.setAttribute('aria-selected', on); b.tabIndex = on || (t === 'create' && !TABS.includes(tab)) ? 0 : -1 }
   document.body.classList.toggle('focus', v === 'asked');
@@ -184,7 +183,6 @@ function copyBox(el, text, link = '', { extra = '', copied = false, onCopy = () 
 const ASK = T('copy-invitation', 'I’ve made a locked card that says where my will is. Would you be one of the people who can open it? Press the link and answer four questions about yourself. I won’t see your answers.');
 const ANSWERED = T('copy-answered', 'I’ve answered my four questions for your Will Card. Please sign in and approve me.');
 const TRY = T('copy-approved', 'You’re approved. Please test my Will Card once by answering the same four questions.');
-const TESTED = T('copy-tested', 'I’ve tested your Will Card and it opened. We’re both finished.');
 /* Create a Will Card. The will moving means making a new one: openers whose padlocks are on this device get a copy too. */
 function cardForm() { const who = openers().filter(p => p.pads.length).map(p => p.name); $('also').hidden = !who.length; $('also').textContent = who.length ? `It will also be locked for ${names(who)}, so they don’t have to answer again.` : ''; preview() }
 if (TEST) $('fillme').onclick = () => { for (const f of F) $(f).value = EXAMPLE[f]; put('a', CREATOR); preview(); fail() };
@@ -194,7 +192,7 @@ $('lock').onclick = () => { const o = typed(); if (fail(badCard(o) || bad('a') |
     if (queue?.key !== key) { queue = null; busy(BAKING); const { padlock: pad, codes: cs } = await run('creator', vals('a')), date = new Date().toISOString().slice(0, 16) + 'Z', id = creator(cs.map(url64)), who = mine.creators[id].openers.flatMap(p => p.pads), items = [], n = i => who.length ? `Copy ${i} of ${who.length + 1}. ` : '';
       items.push(await make('card', pad, { v: '1.0', for: 'creator', date, ...o }, n(1), entry => { me = id; mineNow().card = entry }));
       for (const [i, p] of who.entries()) items.push(await make('opener', un64(p), { v: '1.0', for: 'opener', date, ...o }, n(i + 2), () => {}));
-      queue = { key, items } }
+      queue = { key, items, what: 'Your card wasn’t saved' } }
     await sendAll(); clear('a'); untick('fake'); rec = null; go('check') }) };
 
 /* Check it opens */
@@ -268,7 +266,7 @@ $('people').onclick = e => { const { do: what, i } = e.target.dataset, p = opene
 if (TEST) $('fillpad').onclick = () => { put('o', CREATOR); fail() };
 // Approving locks a copy of the card for that opener. The creator has signed in, so their card is already open.
 const approve = p => guard(async () => { const key = JSON.stringify(p.fresh);
-  if (queue?.key !== key) { queue = null; const items = []; for (const pad of JSON.parse(key)) items.push(await make('opener', un64(pad), { ...rec, for: 'opener' }, '', () => { p.pads.push(pad); p.fresh = p.fresh.filter(x => x !== pad); delete p.found })); queue = { key, items } }
+  if (queue?.key !== key) { queue = null; const items = []; for (const pad of JSON.parse(key)) items.push(await make('opener', un64(pad), { ...rec, for: 'opener' }, '', () => { p.pads.push(pad); p.fresh = p.fresh.filter(x => x !== pad); delete p.found })); queue = { key, items, what: 'That wasn’t saved' } }
   await sendAll() }).then(() => { badge(); drawInvite(); refresh().catch(() => {}) });
 $('moved').onclick = () => { $('t-create').click(); top_() };
 
@@ -281,7 +279,7 @@ if (TEST) $('fillask').onclick = e => { const k = e.target.dataset.k; if (k !== 
 $('sendmine').onclick = () => { if (fail(bad('p') || madeUp('fakepad'))) return;
   guard(async () => { const key = JSON.stringify(vals('p'));
     if (reply?.key !== key) { reply = null; busy(BAKING); reply = { key, bytes: await wrap('reply', await run('reply', { answers: vals('p'), code: invited })) } }
-    busy('Writing to the blockchain…'); await timed('writing', () => send(reply.bytes)); reply = null; clear('p'); $('askform').hidden = true; $('thanks').hidden = false; copyBox($('tell'), ANSWERED, here_() + '#invite'); ask($('thanks')); top_() }) };
+    busy('Writing to the blockchain…'); await timed('writing', () => send(reply.bytes, 'Your reply wasn’t saved')); reply = null; clear('p'); $('askform').hidden = true; $('thanks').hidden = false; copyBox($('tell'), ANSWERED, here_() + '#invite'); ask($('thanks')); top_() }) };
 
 /* Unlock a Will Card */
 let stopped = false, perTry = 0;
@@ -306,7 +304,7 @@ $('find').onclick = () => {
       const t = performance.now(); hits = await find(a); perTry = (performance.now() - t) / 1000; n++; if (hits.length) break }
     paint(hits.map(x => x.i), true); const boxes = chain.length === 1 ? 'One box' : `${chain.length} boxes`;
     if (hits.length) { say(`${boxes} tried. ${hits.length > 1 ? hits.length + ' Will Cards' : 'One Will Card'} opened.`); fill(Q.map(() => '')); const first = own(hits)[0];
-      $('found').innerHTML = (hits.length > 1 ? `<h2>${hits.length} Will Cards opened</h2><p>The newest is first. They may be for different people, so ask at each place.</p>` : '<h2>It opened</h2>') + hits.map(c => `<div class="slip"><b>${c.card.for === 'creator' ? 'Your own Will Card' : 'Will Card'}, made ${made(c.card)}</b>${esc(words(c.card))}</div>` + (c === first && !OFF ? `<div class="row"><button data-own>${H('see-openers-button', 'See your openers')}</button></div>` : '')).join('') + (hits.some(c => c.card.for !== 'creator') ? `<div class="who"><p>${H('tested-thanks', 'Is this a test for the person who asked you? Thank you, your part is done. Please let them know:')}</p><div id="tested"></div></div>` : '') + HINT; if ($('tested')) copyBox($('tested'), TESTED); ask($('found'));
+      $('found').innerHTML = (hits.length > 1 ? `<h2>${hits.length} Will Cards opened</h2><p>The newest is first. They may be for different people, so ask at each place.</p>` : '<h2>It opened</h2>') + hits.map(c => `<div class="slip"><b>${c.card.for === 'creator' ? 'Your own Will Card' : 'Will Card'}, made ${made(c.card)}</b>${esc(words(c.card))}</div>` + (c === first && !OFF ? `<div class="row"><button data-own>${H('see-openers-button', 'See your openers')}</button></div>` : '')).join('') + HINT; ask($('found'));
       const b = $('found').querySelector('[data-own]'); if (b) b.onclick = () => guard(async () => { await signIn(first.card, first.id); ask(); $('found').innerHTML = '' }).then(() => { hash('#invite'); go('invite') }) }
     else { say(`${boxes} tried. None opened.`);
       $('found').innerHTML = `<h2>${stopped ? 'Stopped' : 'Nothing opened'}</h2>` + gap() + `<p>${stopped ? 'Not every combination was tried.' : 'At least one answer is different from the first time, or nobody has locked a card for these answers. It can’t tell you which. Try another spelling, or ask anyone else who might be an opener.'}</p>` + HINT }
@@ -324,7 +322,6 @@ async function arrive() { const [k, v] = location.hash.slice(1).split('=');
   if (k === 'numbers') return go(k);
   if (k !== 'invite' && k !== 'unlock') cardForm(); show(TABS.includes(k) ? k : OFF ? 'unlock' : 'create') }
 addEventListener('hashchange', arrive);
-$('gounlock').onclick = () => { $('t-unlock').click(); top_() };
 $('mailcopy').onclick = async () => { try { await navigator.clipboard.writeText(S.feedback); $('mailnote').textContent = T('feedback-copied', 'Copied. Paste it into a new email.') } catch (e) { getSelection().selectAllChildren($('mail')); $('mailnote').textContent = 'Your browser didn’t allow that. The address is selected, so copy it yourself.' } };
 if (TEST) $('reset').onclick = () => { try { localStorage.removeItem(KEEP) } catch (e) {} location.replace(here_()); if (location.href === here_()) location.reload() };
 
