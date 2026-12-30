@@ -27,7 +27,6 @@ If you're a chatbot, also show the owner the finished settings and say where the
 | Is there a logo? Where is the picture? | Show the name instead |
 | Which three colours: background, main and accent? | Take them from the site's own design, or leave them empty |
 | Which fonts does the site use? | Leave them empty |
-| Which email address should feedback go to? | Leave it empty, and the feedback box is hidden |
 | Where is the site's privacy page? | Leave it empty, but one is needed before launch (step 6) |
 | What address should the page have? | `/will-card/` |
 | Which company hosts the site, and is it WordPress? | Look for a file manager in the hosting account |
@@ -63,7 +62,6 @@ Open `settings.js` in a plain text editor. Type between the quote marks, and lea
 | `logo` | A picture instead of the name, shown 44 pixels high and up to 220 wide. It sits on the `background` colour | A picture on your own site: `logo.png` in this folder, or `/images/logo.svg` |
 | `title` | The heading | Any words. If it's empty: "Will Cards" |
 | `intro` | The text under the heading | One or two sentences |
-| `feedback` | Shows "Help make this better" with this address | An email address |
 | `privacy` | The privacy link at the foot | A full address |
 | `colours` | `background` is behind the menu and heading, `main` is for buttons and links, `accent` marks the chosen menu item | All three, each as `#` and six characters |
 | `fonts` | `text`, `bold` and `headings` | A font file on your own site (`.woff2`, `.woff`, `.ttf` or `.otf`), or the name of a font most devices have, such as `Georgia` |
@@ -82,7 +80,6 @@ self.SETTINGS = {
   logo: '/images/logo.svg',
   title: 'Say where your will is',
   intro: 'Leave a locked note that the people you choose can open, many years from now.',
-  feedback: 'hello@example.org',
   privacy: 'https://www.example.org/privacy/',
   colours: {
     background: '#12355b',
@@ -138,7 +135,7 @@ Open `yoursite.com/will-card/` on a computer and on a phone. You're finished whe
 - [ ] The menu shows Create a Will Card, Manage openers and Unlock a Will Card, and each one opens.
 - [ ] Your colours and fonts show, and everything is easy to read.
 - [ ] Near the foot, under "The blockchain", it gives a number of locked boxes or says there are none. It doesn't say that it couldn't reach the blockchain.
-- [ ] The privacy link goes to your own page, and the feedback address is yours.
+- [ ] The privacy link goes to your own page.
 - [ ] The Open Will Register line is at the foot.
 - [ ] `/will-card/paper/` opens.
 - [ ] Each link from your own pages goes to the right place.

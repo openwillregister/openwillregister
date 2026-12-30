@@ -31,7 +31,7 @@ for (const e of all('[data-t]')) if (MSG[e.dataset.t]) e.innerHTML = esc(MSG[e.d
 /* settings */
 const S = self.SETTINGS || {}; // look.js has already put the name, logo, colours and fonts in place
 if (S.title) $('title').textContent = S.title; if (S.intro) $('intro').textContent = S.intro;
-if (S.privacy) { $('privacy').href = S.privacy; $('privacy').hidden = false } if (S.feedback) { $('mail').textContent = S.feedback; $('feedback').hidden = false }
+if (S.privacy) { $('privacy').href = S.privacy; $('privacy').hidden = false }
 for (const [text, to] of Array.isArray(S.links) ? S.links : []) { const a = document.createElement('a'); a.textContent = text; a.href = to; if (/^https?:$/.test(a.protocol)) $('links').append(a) }
 
 /* bytes and text */
@@ -140,14 +140,12 @@ for (const [el, p] of [['me', 'a'], ['you', 'p']]) for (const e of ['input', 'ch
 const TABS = ['create', 'invite', 'unlock'], UNDER = { check: 'create', works: 'create', asked: 'invite' }, VIEWS = [...TABS, 'check', 'works', 'asked', 'numbers'];
 const step = (el, n) => all('li', el).forEach((l, i) => { l.className = i < n ? 'done' : ''; i === n ? l.setAttribute('aria-current', 'step') : l.removeAttribute('aria-current') });
 const settle = () => { const o = all('.out').find(x => x.getClientRects().length || x.parentElement.getClientRects().length); if (o) o.append($('work'), $('err')) };
-// "Help make this better" sits at the foot of the page, and moves up when somebody has just finished something.
-const ask = el => { $('mailnote').textContent = ''; el ? el.append($('feedback')) : document.querySelector('footer .in').prepend($('feedback')) };
 function show(v) { if (OFF && v !== 'numbers') v = 'unlock'; const tab = UNDER[v] || v;
   for (const x of VIEWS) $(x).hidden = x !== v;
   for (const t of TABS) { const on = t === tab, b = $('t-' + t); b.setAttribute('aria-selected', on); b.tabIndex = on || (t === 'create' && !TABS.includes(tab)) ? 0 : -1 }
   document.body.classList.toggle('focus', v === 'asked');
   if (v === 'create') step($('steps1'), 0); if (v === 'check') step($('check').querySelector('ol'), 1); if (v === 'works') step($('works').querySelector('ol'), 2); if (v === 'invite') { step($('steps3'), 2); drawInvite() }
-  ask(v === 'works' ? $('works') : null); fail(); settle() }
+  fail(); settle() }
 const top_ = () => document.querySelector('main').scrollIntoView({ block: 'start' }), go = v => { show(v); top_() };
 const hash = h => { try { history.replaceState(null, '', location.pathname + location.search + h) } catch (e) {} };
 TABS.forEach((t, i) => { $('t-' + t).onclick = () => { if (t === 'create') cardForm(); show(t); hash('#' + t) };
@@ -277,7 +275,7 @@ if (TEST) $('fillask').onclick = e => { const k = e.target.dataset.k; if (k !== 
 $('sendmine').onclick = () => { if (fail(bad('p') || madeUp('fakepad'))) return;
   guard(async () => { const key = JSON.stringify(vals('p'));
     if (reply?.key !== key) { reply = null; busy(BAKING); reply = { key, bytes: await wrap('reply', await run('reply', { answers: vals('p'), code: invited })) } }
-    busy('Writing to the blockchain…'); await timed('writing', () => send(reply.bytes, 'Your reply wasn’t saved')); reply = null; clear('p'); $('askform').hidden = true; $('thanks').hidden = false; copyBox($('tell'), ANSWERED, here_() + '#invite'); ask($('thanks')); top_() }) };
+    busy('Writing to the blockchain…'); await timed('writing', () => send(reply.bytes, 'Your reply wasn’t saved')); reply = null; clear('p'); $('askform').hidden = true; $('thanks').hidden = false; copyBox($('tell'), ANSWERED, here_() + '#invite'); top_() }) };
 
 /* Unlock a Will Card */
 let stopped = false, perTry = 0;
@@ -295,15 +293,15 @@ $('stop').onclick = () => { stopped = true; $('workt').textContent = 'Stopping a
 $('find').onclick = () => {
   const o = options(); let e; o.forEach((vs, i) => vs.forEach(x => e ||= badAnswer(x.v, i, x.id))); if (fail(e)) return;
   const tries = product(o); if (tries.length > MAX) return fail(['', `That’s ${tries.length} combinations. This page tries up to ${MAX}, so remove a few.`]);
-  stopped = false; ask(); $('found').innerHTML = ''; $('stop').hidden = tries.length < 2; paint();
+  stopped = false; $('found').innerHTML = ''; $('stop').hidden = tries.length < 2; paint();
   guard(async () => { let hits = [], n = 0; busy('Reading the blockchain…'); await refresh(); if (offline && !chain.length) throw Error('We couldn’t reach the blockchain, so nothing was checked. Try again when you’re connected.');
     const gap = () => missed ? '<p><b>We couldn’t check one of the places.</b> Try again later in case there’s more.</p>' : ''; busy(BAKING, tries.length > 1 ? tries.length : 0);
     for (const a of tries) { if (stopped) break; if (tries.length > 1) { $('bar').value = n; $('workt').textContent = `Making the key from combination ${n + 1} of ${tries.length}, then trying it on every box.` }
       const t = performance.now(); hits = await find(a); perTry = (performance.now() - t) / 1000; n++; if (hits.length) break }
     paint(hits.map(x => x.i), true); const boxes = chain.length === 1 ? 'One box' : `${chain.length} boxes`;
     if (hits.length) { say(`${boxes} tried. ${hits.length > 1 ? hits.length + ' Will Cards' : 'One Will Card'} opened.`); fill(Q.map(() => '')); const first = own(hits)[0];
-      $('found').innerHTML = (hits.length > 1 ? `<h2>${hits.length} Will Cards opened</h2><p>The newest is first. They may be for different people, so ask at each place.</p>` : '<h2>It opened</h2>') + hits.map(c => `<div class="slip"><b>${c.card.for === 'creator' ? 'Your own Will Card' : 'Will Card'}, made ${made(c.card)}</b>${esc(words(c.card))}</div>` + (c === first && !OFF ? `<div class="row"><button data-own>${H('see-openers-button', 'See your openers')}</button></div>` : '')).join('') + HINT; ask($('found'));
-      const b = $('found').querySelector('[data-own]'); if (b) b.onclick = () => guard(async () => { await signIn(first.card, first.id); ask(); $('found').innerHTML = '' }).then(() => { hash('#invite'); go('invite') }) }
+      $('found').innerHTML = (hits.length > 1 ? `<h2>${hits.length} Will Cards opened</h2><p>The newest is first. They may be for different people, so ask at each place.</p>` : '<h2>It opened</h2>') + hits.map(c => `<div class="slip"><b>${c.card.for === 'creator' ? 'Your own Will Card' : 'Will Card'}, made ${made(c.card)}</b>${esc(words(c.card))}</div>` + (c === first && !OFF ? `<div class="row"><button data-own>${H('see-openers-button', 'See your openers')}</button></div>` : '')).join('') + HINT;
+      const b = $('found').querySelector('[data-own]'); if (b) b.onclick = () => guard(async () => { await signIn(first.card, first.id); $('found').innerHTML = '' }).then(() => { hash('#invite'); go('invite') }) }
     else { say(`${boxes} tried. None opened.`);
       $('found').innerHTML = `<h2>${stopped ? 'Stopped' : 'Nothing opened'}</h2>` + gap() + `<p>${stopped ? 'Not every combination was tried.' : 'At least one answer is different from the first time, or nobody has locked a card for these answers. It can’t tell you which. Try another spelling, or ask anyone else who might be an opener.'}</p>` + HINT }
   }).finally(() => { $('stop').hidden = true; combos(); $('found').scrollIntoView({ block: 'nearest' }) }) };
@@ -320,7 +318,6 @@ async function arrive() { const [k, v] = location.hash.slice(1).split('=');
   if (k === 'numbers') return go(k);
   if (k !== 'invite' && k !== 'unlock') cardForm(); show(TABS.includes(k) ? k : OFF ? 'unlock' : 'create') }
 addEventListener('hashchange', arrive);
-$('mailcopy').onclick = async () => { try { await navigator.clipboard.writeText(S.feedback); $('mailnote').textContent = T('feedback-copied', 'Copied. Paste it into a new email.') } catch (e) { getSelection().selectAllChildren($('mail')); $('mailnote').textContent = 'Your browser didn’t allow that. The address is selected, so copy it yourself.' } };
 if (TEST) $('reset').onclick = () => { try { localStorage.removeItem(KEEP) } catch (e) {} location.replace(here_()); if (location.href === here_()) location.reload() };
 
 lockUI(true); cardForm(); show(OFF ? 'unlock' : 'create');

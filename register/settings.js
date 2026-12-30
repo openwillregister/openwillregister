@@ -7,7 +7,6 @@ self.SETTINGS = {
   logo: '',          // a picture to show instead of the name, such as 'logo.png' saved in this folder, or '/images/logo.svg' on your site
   title: '',         // the heading on the page. Empty means 'Will Cards'
   intro: '',         // one or two sentences under the heading
-  feedback: '',      // an email address people can write to about the page. Empty hides "Help make this better"
   privacy: '',       // the address of your own privacy page. Empty hides the link
   colours: {         // all three or none, each as # and six characters
     background: '',  // behind the menu and heading, such as '#12355b'

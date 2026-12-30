@@ -75,10 +75,6 @@ see-openers-button: See your openers
 # Everywhere
 top-line: This service continues to be developed.
 top-paper: Keep a paper Will Card as well.
-feedback-heading: Help make this better
-feedback-text: Was anything confusing, or did something not work? This service gets better with your help.
-feedback-button: Copy the address
-feedback-copied: Copied. Paste it into a new email.
 numbers-heading: How many people use it?
 numbers-text: Anyone can count the entries on a public blockchain, with no tracking. These are counted from it now.
 copy-button: Copy this text
