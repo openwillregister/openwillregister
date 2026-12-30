@@ -1,0 +1,33 @@
+name: Checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v7
+        with: { python-version: '3.12' }
+      - name: The page's own algorithm matches the worked example
+        run: node checks/check.mjs
+      - name: A separate program, with other libraries, matches it too
+        run: |
+          pip install argon2-cffi==25.1.0 cryptography==50.0.1 kyber-py==1.2.0
+          python3 checks/check.py
+      - name: lib.js is the published libraries, unchanged
+        run: |
+          cd build
+          npm ci --ignore-scripts
+          npm run build
+          git diff --exit-code ../register/lib.js
+      - name: Make will-card.zip
+        run: |
+          python3 build/package.py
+          (cd out/will-card && sha256sum *.html *.js *.css paper/*)

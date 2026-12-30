@@ -6,9 +6,12 @@
 <meta name="description" content="Fill in a few details and print three small paper cards that tell your family where your will is. Nothing you type is sent or saved.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="../favicon.svg"><link rel="stylesheet" href="../style.css"><link rel="stylesheet" href="paper.css">
-<script src="../settings.js" defer></script><script src="paper.js" defer></script></head><body>
+<script src="../look.js"></script><script src="paper.js" defer></script></head><body>
+<header id="menu"><div class="bar">
+  <a id="home" href="/"></a>
+  <nav class="menu" aria-label="Main"><a href="../#create">Create a Will Card</a><a href="../#invite">Manage openers</a><a href="../#unlock">Unlock a Will Card</a></nav>
+</div></header>
 <section class="band" id="top"><div class="in">
-  <div class="site"><a id="home" href="https://openwillregister.org/">Open Will Register</a></div>
   <div><h1>I’ve made a will: tell them where it is</h1><p id="intro">Fill in a few details, print three small Will Cards, and give them to the people who’ll need to know.</p></div>
 </div></section>
 <main class="band"><div class="in">
@@ -30,4 +33,7 @@
     <p class="note">Nothing you type is sent or saved, so print your cards before you close this page.</p>
   </div>
 </div></main>
+<footer class="band"><div class="in tight">
+  <p class="note">Will Cards follow the <a href="https://openwillregister.org/">Open Will Register</a> <a href="https://openwillregister.org/spec/1.0/">standard, version 1.0 beta</a>. These paper cards are separate from the locked ones.</p>
+</div></footer>
 </body></html>

@@ -7,16 +7,18 @@
 <meta name="description" content="Create a locked card that says where your will is, invite people who can open it, or unlock one.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="favicon.svg"><link rel="stylesheet" href="style.css">
-<script src="settings.js" defer></script><script src="mode.js" defer></script><script src="chain.js" defer></script><script src="start.js" defer></script></head><body>
+<script src="look.js"></script><script src="mode.js" defer></script><script src="chain.js" defer></script><script src="start.js" defer></script></head><body>
 
-<section class="band" id="top"><div class="in">
-  <div class="site"><a id="home" href="https://openwillregister.org/">Open Will Register</a><a href="https://openwillregister.org/spec/1.0/">Read the rules</a></div>
-  <div><h1 id="title">Will Cards</h1><p id="intro"></p></div>
-  <nav role="tablist" aria-label="What would you like to do?">
+<header id="menu"><div class="bar">
+  <a id="home" href="/"></a>
+  <div class="menu" role="tablist" aria-label="What would you like to do?">
     <button role="tab" id="t-create" aria-controls="create">Create a Will Card</button>
     <button role="tab" id="t-invite" aria-controls="invite">Manage openers</button>
     <button role="tab" id="t-unlock" aria-controls="unlock">Unlock a Will Card</button>
-  </nav>
+  </div>
+</div></header>
+<section class="band" id="top"><div class="in">
+  <div><h1 id="title">Will Cards</h1><p id="intro">A Will Card says where a will is. It’s locked, and only the right four answers open it.</p></div>
 </div></section>
 
 <main class="band"><div class="in">
@@ -108,7 +110,8 @@
     <div id="thanks" class="in" aria-live="polite" hidden><h2 data-t="thanks-heading">Thank you. Your part is done.</h2>
       <p data-t="thanks-tell">Please let the person who asked you know. They can’t finish until they’ve approved you.</p>
       <div id="tell" class="who"></div>
-      <p data-t="thanks-later">When the time comes, go to this website, choose <b>Unlock a Will Card</b> and answer the same four questions. Your answers have been cleared from this page.</p></div>
+      <p data-t="thanks-later">When the time comes, go to this website, choose <b>Unlock a Will Card</b> and answer the same four questions. Your answers have been cleared from this page.</p>
+      <p>If this website has gone by then, any site that follows the <a href="https://openwillregister.org/">Open Will Register</a> standard can open the card, starting with <b>openwillregister.org</b>.</p></div>
   </div>
 
   <div id="unlock" role="tabpanel" aria-labelledby="t-unlock" class="in" hidden>
@@ -142,8 +145,7 @@
 </div></section>
 <footer class="band"><div class="in tight">
   <div id="feedback" class="who" hidden><h3 data-t="feedback-heading">Help make this better</h3><p data-t="feedback-text">Was anything confusing, or did something not work? This service gets better with your help.</p><div class="row"><b id="mail"></b><button class="alt" id="mailcopy" data-t="feedback-button">Copy the address</button></div><p class="note" id="mailnote" role="status"></p><p class="note">Please don’t include your four answers or where a will is.</p></div>
-  <div class="row links"><a href="#numbers">Numbers</a><a id="privacy" href="https://openwillregister.org/privacy/">Privacy</a></div>
-  <p>Prefer paper? <a href="paper/">Print a Will Card</a>.</p>
-  <p class="note">Version 1.0 beta.</p>
+  <div class="row links" id="links"><a href="paper/">Print a paper Will Card</a><a href="#numbers">Numbers</a><a id="privacy" href="" hidden>Privacy</a></div>
+  <p class="note" id="cite">Will Cards follow the <a href="https://openwillregister.org/">Open Will Register</a> <a href="https://openwillregister.org/spec/1.0/">standard, version 1.0 beta</a>. Any site that follows it can open your card, including openwillregister.org.</p>
 </div></footer>
 </body></html>

@@ -4,6 +4,7 @@ Everyone is welcome: people who have looked for a will, cryptographers, lawyers,
 
 ## Ways to help
 
+- **Put it on your site** and tell us which part of [the guide](INSTALL.md) wasn't clear.
 - **Point out a problem.** Open an issue. Plain words are fine.
 - **Suggest a change to the standard.** Open an issue first, and say what goes wrong today and who it affects. Wording fixes can go straight to a pull request.
 - **Review the algorithm.** Part 2 of [the standard](spec/1.0.md) hasn't been reviewed by a cryptographer. The shared salt and how hard the four answers are to guess matter most.
@@ -20,7 +21,7 @@ Everyone is welcome: people who have looked for a will, cryptographers, lawyers,
 
 ## Changing the code
 
-Run both programs in `checks` before you open a pull request. If your change alters the algorithm, it changes the standard too, so the worked example in `spec` and `checks/v.json` have to change with it.
+Run both programs in `checks` before you open a pull request. GitHub runs them too. If your change alters the algorithm, it changes the standard too, so the worked example in `spec` and `checks/v.json` have to change with it.
 
 ## Versions
 

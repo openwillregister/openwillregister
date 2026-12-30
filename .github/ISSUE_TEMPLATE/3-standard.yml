@@ -1,0 +1,23 @@
+name: Suggest a change to the standard
+description: Something in the rules should be different or clearer
+body:
+  - type: input
+    attributes:
+      label: Which part?
+      placeholder: Manage openers
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: What goes wrong today, and who does it affect?
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: What should it say instead?
+  - type: checkboxes
+    attributes:
+      label: Before you send this
+      options:
+        - label: It holds no real names, addresses, will references or answers to the four questions. Anyone can read it.
+          required: true

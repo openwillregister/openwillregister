@@ -1,0 +1,25 @@
+name: Help with installing
+description: You're putting Will Cards on your site and something isn't right
+body:
+  - type: markdown
+    attributes:
+      value: The [installation guide](https://openwillregister.org/code/) lists the common problems under "If something goes wrong".
+  - type: textarea
+    attributes:
+      label: What happened?
+      description: Which step were you on, and what did you see?
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Address of the page
+      placeholder: https://www.example.org/will-card/
+  - type: input
+    attributes:
+      label: Hosting company, and whether the site uses WordPress
+  - type: checkboxes
+    attributes:
+      label: Before you send this
+      options:
+        - label: It holds no real names, addresses, will references or answers to the four questions. Anyone can read it.
+          required: true

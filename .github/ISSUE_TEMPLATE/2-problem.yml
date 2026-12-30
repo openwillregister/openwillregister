@@ -1,0 +1,21 @@
+name: Something doesn't work
+description: A problem with creating, managing or unlocking a Will Card
+body:
+  - type: markdown
+    attributes:
+      value: If the problem could let someone open a card or learn an answer, please don't post it here. Follow the [security instructions](https://github.com/openwillregister/openwillregister/blob/main/SECURITY.md) instead.
+  - type: textarea
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Device and browser
+      placeholder: iPhone, Safari
+  - type: checkboxes
+    attributes:
+      label: Before you send this
+      options:
+        - label: It holds no real names, addresses, will references or answers to the four questions. Anyone can read it.
+          required: true

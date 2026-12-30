@@ -1,8 +1,5 @@
-{
-const $ = id => document.getElementById(id), S = self.SETTINGS || {}, C = S.colours || {};
-if (S.siteLink) $('home').href = S.siteLink; if (S.siteName) $('home').textContent = S.siteName;
-if (S.logo) { const g = new Image(); g.src = new URL(S.logo, new URL('../', location.href)); g.alt = S.siteName || ''; $('home').replaceChildren(g) }
-for (const [k, v] of [['--wall', C.background], ['--door', C.main], ['--brass', C.accent]]) if (v) document.documentElement.style.setProperty(k, v);
+self.LOOK.then(() => {
+const $ = id => document.getElementById(id);
 const el = (tag, text, ...kids) => { const e = document.createElement(tag); if (text) e.textContent = text; e.append(...kids); return e };
 const LINES = ['My name', 'Also known as', 'Signed original', 'Town and phone', 'Copies', 'Date on the will', 'Executors'], fields = [...$('fields').querySelectorAll('input')];
 const site = new URL($('home').href).hostname.replace(/^www\./, '');
@@ -16,4 +13,4 @@ $('fields').addEventListener('input', draw);
 $('print').onclick = () => print();
 $('clear').onclick = () => { for (const f of fields) f.value = ''; draw(); fields[0].focus() };
 draw();
-}
+});

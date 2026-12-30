@@ -25,16 +25,14 @@ const HINT = '<p class="note">This is a hint, not a will or a legal record. Find
 const MSG = {}; for (const l of (self.MESSAGES || '').split('\n')) { const m = /^\s*([a-z][a-z0-9-]*)\s*:\s*(.*\S)\s*$/.exec(l); if (m) MSG[m[1]] = m[2] }
 const T = (key, text, v = {}) => (MSG[key] || text).replace(/\{(\w+)\}/g, (m, k) => k in v ? v[k] : m), H = (...x) => esc(T(...x));
 const OFF = /^(off|no|stop)/i.test(MSG['new-cards'] || ''); // the switch in messages.js: when it's off, only Unlock and Numbers are here
-if (OFF) { $('t-create').hidden = $('t-invite').hidden = true; $('t-unlock').parentElement.style.gridTemplateColumns = '1fr' }
+if (OFF) { $('t-create').hidden = $('t-invite').hidden = true; $('menu').classList.add('one') }
 for (const e of all('[data-t]')) if (MSG[e.dataset.t]) e.innerHTML = esc(MSG[e.dataset.t]).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
 
 /* settings */
-const S = self.SETTINGS || {}, C = S.colours || {}, root = document.documentElement.style;
+const S = self.SETTINGS || {}; // look.js has already put the name, logo, colours and fonts in place
 if (S.title) $('title').textContent = S.title; if (S.intro) $('intro').textContent = S.intro;
-if (S.privacy) $('privacy').href = S.privacy; if (S.feedback) { $('mail').textContent = S.feedback; $('feedback').hidden = false }
-if (S.siteLink) $('home').href = S.siteLink; if (S.siteName) $('home').textContent = S.siteName;
-if (S.logo) { const g = new Image(); g.src = S.logo; g.alt = S.siteName || ''; $('home').replaceChildren(g) }
-for (const [k, v] of [['--wall', C.background], ['--door', C.main], ['--brass', C.accent]]) if (v) root.setProperty(k, v);
+if (S.privacy) { $('privacy').href = S.privacy; $('privacy').hidden = false } if (S.feedback) { $('mail').textContent = S.feedback; $('feedback').hidden = false }
+for (const [text, to] of Array.isArray(S.links) ? S.links : []) { const a = document.createElement('a'); a.textContent = text; a.href = to; if (/^https?:$/.test(a.protocol)) $('links').append(a) }
 
 /* bytes and text */
 const b64 = b => { let s = ''; for (const x of b) s += String.fromCharCode(x); return btoa(s) }, un64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
