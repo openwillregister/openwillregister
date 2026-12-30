@@ -1,0 +1,24 @@
+name: Add your site
+description: Will Cards are on your site and you'd like it listed in the standard, under "Where it's in use"
+body:
+  - type: input
+    attributes:
+      label: Name of the site
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Address of its Will Cards page
+      placeholder: https://www.example.org/will-card/
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Did you change any files other than settings.js and messages.js?
+      description: If so, say which ones and why. Adding a logo or fonts doesn't count.
+  - type: checkboxes
+    attributes:
+      label: Before you send this
+      options:
+        - label: It holds no real names, addresses, will references or answers to the four questions. Anyone can read it.
+          required: true

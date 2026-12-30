@@ -28,7 +28,7 @@ If you're a chatbot, also show the owner the finished settings and say where the
 | Which three colours: background, main and accent? | Take them from the site's own design, or leave them empty |
 | Which fonts does the site use? | Leave them empty |
 | Where is the site's privacy page? | Leave it empty, but one is needed before launch (step 6) |
-| What address should the page have? | `/will-card/` |
+| What address should the page have? Settle this before launch (step 5) | `/will-card/`, or `/locked-will-card/` if you'll also have a guide page (step 6) |
 | Which company hosts the site, and is it WordPress? | Look for a file manager in the hosting account |
 
 ## 2. Check that the site can have it
@@ -69,6 +69,7 @@ Open `settings.js` in a plain text editor. Type between the quote marks, and lea
 
 - **Colours:** words on a colour turn black or white by themselves. If a button or link would be hard to read, the page darkens or lightens it. People whose device is in dark mode get a dark version.
 - **Fonts:** the file must be on your own site, because the page refuses anything from elsewhere, including Google Fonts. If one file holds every weight, name it in both `text` and `bold`. Check that your font's licence allows it.
+- **Logo:** use one that shows up on your background colour. A see-through PNG, 660 by 132 pixels, stays sharp.
 - **Apostrophes:** use a curly one (’) inside the quote marks. A straight one (') ends the line early, and the page then ignores your settings.
 
 A complete example:
@@ -99,7 +100,9 @@ You can also change most of the page's wording in `messages.js`. Change only the
 
 ## 5. Upload the folder
 
-Rename the folder first if you want a different address. The folder's name becomes the address, so `will-card` appears at `yoursite.com/will-card/`. Don't use the address of a page you already have.
+**Choose the address before you launch,** because every invitation carries it. The folder's name becomes the address, so `will-card` appears at `yoursite.com/will-card/`. Rename the folder first if you want a different one, and don't use the address of a page you already have.
+
+If you also want a page that explains Will Cards (step 6), give the two clearly different addresses, such as `/will-card/` for the guide and `/locked-will-card/` for the form.
 
 - **WordPress:** open your hosting company's file manager and find the folder that holds `wp-content`. It's often called `public_html`. Put `will-card` next to `wp-content`, not inside it. WordPress itself isn't changed, and your theme and plugins don't load on this page. That keeps other scripts away from people's answers.
 - **Other hosting:** put the folder where your site's front page is.
@@ -120,9 +123,27 @@ From your own pages or menu, link to each thing people can do:
 | Someone looking for a will | `/will-card/#unlock` |
 | Someone who'd like paper cards to print | `/will-card/paper/` |
 
-Then add this to your own privacy page. Change the words in square brackets.
+If you chose a different address, use that instead of `/will-card/`.
+
+**Add a guide page if you can.** The form opens straight onto questions, which is a lot for a first-time visitor. A page of your own can explain it first, then link to Create, Manage and Unlock. It should cover:
+
+- what a Will Card is, with a made-up example
+- how it works
+- that a card can't be deleted
+- that it hasn't been independently reviewed
+- how to choose between a locked card and a paper one
+
+[Affairs in Hand](https://affairsinhand.com/will-card/) has an example. Its form is at [a separate address](https://affairsinhand.com/locked-will-card/).
+
+**Credit the standard.** On the page that holds those links, please credit the standard, so people know what they're using:
+
+> Will Cards follow the [Open Will Register](https://openwillregister.org/), a free, open standard for saying where a will is.
+
+**Update your privacy page.** Add this, and change the words in square brackets.
 
 > **Will Cards.** Your four answers are used on your own device to make a key, then cleared. We never receive or store them. Your Will Card is locked on your device, then written to Arweave, a public blockchain. Anyone can see that an entry exists and when it was written, but not what it says. Nobody can change or delete it, including us. If you're someone's opener, your reply is locked and written there too. Your browser remembers the names you give your openers and which invitations you sent. To remove that, clear this site's data in your browser. [Your hosting company] and the services that read and write the blockchain (upload.ardrive.io, turbo-gateway.com and ardrive.net) can see your internet address.
+
+**Check your own promises.** If your site says that nothing people type is stored, add an exception for locked Will Cards.
 
 You're responsible for your own site, including the privacy rules where you are.
 
@@ -139,6 +160,21 @@ Open `yoursite.com/will-card/` on a computer and on a phone. You're finished whe
 - [ ] The Open Will Register line is at the foot.
 - [ ] `/will-card/paper/` opens.
 - [ ] Each link from your own pages goes to the right place.
+
+**Optional: check the extra protection.** `worker.js` is the file that handles answers and keys. It has no code that sends anything. As a second safeguard, `.htaccess` tells the browser to stop that file contacting any address. Some hosts skip that rule. To check, run this with your own address:
+
+```
+curl -sI https://yoursite.com/will-card/worker.js
+```
+
+Look for a line that starts with `content-security-policy`. If it's missing, Will Cards still work, but without the second safeguard. To add it:
+
+- **SiteGround:** in Site Tools, open Speed, then Caching, and switch off NGINX Direct Delivery for your site. It affects the whole site, so pictures and other files may load a little more slowly.
+- **Other hosts:** ask them to send this header with `worker.js`:
+
+```
+Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'none'
+```
 
 ## If something goes wrong
 
@@ -157,6 +193,28 @@ If you're still stuck, write to hello@openwillregister.org. Say what you see, an
 ## Updating it
 
 Choose Watch, then Custom, then Releases on [GitHub](https://github.com/openwillregister/openwillregister) to hear about new versions. To update, download the new folder, copy your own `settings.js` and `messages.js` into it, and replace the old folder. Cards that have already been made aren't affected.
+
+## Moving it later
+
+Invitations that people have already sent lead to the old address, so keep it working. Everything after the `#` in a link, such as `#unlock` or the code in `#ask=`, stays in the browser and never reaches your server.
+
+**If nothing else will use the old address,** redirect it. Browsers carry the part after the `#` to the new address by themselves. On hosting that uses `.htaccess`, add this line at the top of the file in your site's main folder, with your own two addresses:
+
+```
+Redirect 302 /will-card/ /locked-will-card/
+```
+
+**If another page will take over the old address,** don't redirect it. Put this script near the top of that page, with the form's new address:
+
+```
+<script>
+if (/^#(create|invite|unlock|numbers|ask=.+)$/.test(location.hash)) {
+  location.replace('/locked-will-card/' + location.hash);
+}
+</script>
+```
+
+That page then can't use those words for its own `#` links. Test it by opening the old address with `#unlock` on the end.
 
 ## Taking it down
 
