@@ -1,6 +1,6 @@
 # Open Will Register
 
-An open standard for leaving a locked note that says where your will is. The people you choose can each open it, on their own, many years later. Anyone can use the standard, and nobody has to run a service.
+When someone dies, their family can't always find the will. A Will Card says where it is, and it's locked so that only the people you choose can open it, each on their own, many years later. This is the free, open standard for Will Cards, with the code to add them to any website. Nobody has to run a service.
 
 **This is version 1.0 beta.** Anyone can use it, and it hasn't been independently reviewed. Cards can't be deleted. The [list for version 2](spec/1.0.md#for-version-2) says what comes next.
 
@@ -23,6 +23,20 @@ You can also [read the standard](spec/1.0.md) or [use Will Cards on openwillregi
 3. **Unlock a Will Card.** Years later, any one of them answers the four questions again and the card opens.
 
 There is no key to keep. The answers make the key on the person's own device, and neither the answers nor the key is stored or sent. The card is encrypted on that device, and only the locked copies are written to Arweave, a public blockchain.
+
+## Why Arweave
+
+A Will Card may have to wait 20 years or more before anyone needs it. Will Cards can wait that long because of [Arweave](https://arweave.org), and we're grateful to the people who built it.
+
+Most blockchains are built to move money. Arweave is built to keep data. Its "blockweave" gives the people who run it a reason to look after old records as well as new ones: to earn rewards, they have to prove that they still hold data from the past.
+
+That suits a Will Card well:
+
+- **It's built to last.** Storage is paid for once, up front. The price is set to cover 20 copies for 200 years at today's costs.
+- **Nobody has to keep a service running.** If this website closed, the cards would still be on Arweave, and any site that follows the standard could open them.
+- **Anyone can read it,** free and without an account. The cards are locked, so only the people you choose can open them.
+
+Arweave's [lightpaper](https://www.arweave.org/files/arweave-lightpaper.pdf) explains how it works. Thanks also to [ar.io](https://ar.io), whose free allowance for small records means that writing a Will Card costs nothing today.
 
 ## What's here
 
